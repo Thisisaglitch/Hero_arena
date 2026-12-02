@@ -124,75 +124,7 @@
   </div>
 </div>
 
-<script>
-const ROLES = new Array("All", "Warrior", "Assassin", "Marksman", "Tank", "Mage", "Support");
-const NEWBIE_HEROES = new Array(3, 1);
-const HEROES = {
-  1: { name: "Arthur", icon: "🛡️", role: "Warrior", hp: 20000, cd0: 0, cd1: 3, cd2: 4, cd3: 6, s0: "Basic Atk (800)", s1: "Oath Shield (2000+Next 1.3x+Heal 500)", s2: "Whirlwind (2000+3T 500 Burn+Heal 1000)", s3: "Sacred Judgment (4000+12% Missing HP+Heal 2500)" },
-  2: { name: "Shadow", icon: "🗡️", role: "Assassin", hp: 12000, cd0: 0, cd1: 3, cd2: 5, cd3: 6, s0: "Basic Atk (700/Emp -1 Ult CD)", s1: "Shadow Clone (1500+Emp Next Atk)", s2: "Phantom Veil (90% Decaying Dodge)", s3: "Death Strike (5000+5% Max HP+Invuln)" },
-  3: { name: "Titan", icon: "🪓", role: "Tank", hp: 28000, cd0: 0, cd1: 2, cd2: 2, cd3: 6, s0: "Basic Atk (400)", s1: "Twin Axes (750+Heal 1000)", s2: "Heat Spin (2000)", s3: "Berserk Blood (3T Mega Regen+1.2x Dmg)" },
-  4: { name: "Valkyrie", icon: "🏹", role: "Marksman", hp: 10000, cd0: 0, cd1: 3, cd2: 3, cd3: 6, s0: "Basic Atk (1800/Emp 2500+3% Max HP+Lifesteal)", s1: "Tumble Shot (500+Invuln+Emp Atk)", s2: "Crimson Bomb (500+20% DR)", s3: "Mega Cannon (3000 Crit+50% Lifesteal+Heal 2000)" },
-  5: { name: "Grandmaster", icon: "🏮", role: "Warrior", hp: 15000, cd0: 0, cd1: 4, cd2: 3, cd3: 5, s0: "Basic Atk (750+750/Stack)", s1: "Sage Bind (Stun 1T+1 Stack)", s2: "Iron Stance (30% DR+1 Stack)", s3: "Sage Wrath (Stun 1T+3T 50% DR+1 Stack)" },
-  6: { name: "Sword Saint", icon: "🍶", role: "Assassin", hp: 11000, cd0: 0, cd1: 3, cd2: 3, cd3: 6, s0: "Basic Atk (1250/Emp+4~6% Max HP+50% Lifesteal)", s1: "Drunken Dash (1000+1500 Shield+Emp Atk)", s2: "Ink Circle (1000+Invuln+Next 1.3x+1 Qi)", s3: "Lotus Blade (+1 Qi/5 Qi Nuke 20% Max+30% Exec)" },
-  7: { name: "Warlord", icon: "🔱", role: "Warrior", hp: 17000, cd0: 0, cd1: 5, cd2: 3, cd3: 8, s0: "Basic Atk (800+50% LS/Ench 1200+2% Max+100% LS)", s1: "Halberd Cleave (1800+4% Max HP+3 Emp Atk)", s2: "Soul Grasp (3000 Shield+Heal 1000)", s3: "Demon Descent (3000+2T Invuln+Next 18% Sweep+5T Ench)" }
-};
-const BOSSES = {
-  1: { name: "Void Overlord", icon: "👾", hp: 70000, atk: 1000 },
-  2: { name: "Abyss Tyrant", icon: "🦖", hp: 40000, atk: 2000 },
-  3: { name: "Storm Dragon", icon: "🐲", hp: 120000, atk: 3000 }
-};
-  <div id="battleScreen" class="hidden">
-    <div id="arenaStage" class="arena">
-      <div id="slashFx" class="slash-fx"></div>
-      <div class="arena-floor"></div>
-      <div id="heroSprite" class="fighter">
-        <div id="heroAvatar" class="avatar">⚔️</div>
-        <div id="heroStageName" class="f-label">Hero</div>
-      </div>
-      <div style="z-index:2;color:#fbbf24;font-weight:900;font-size:14px;margin-bottom:28px;text-shadow:0 0 8px #000;">VS</div>
-      <div id="bossSprite" class="fighter">
-        <div id="bossAvatar" class="avatar boss-avatar">🐉</div>
-        <div id="bossStageName" class="f-label">Boss</div>
-      </div>
-    </div>
 
-    <div class="card">
-      <div class="row">
-        <span id="turnTxt">Turn 1</span>
-        <button id="modeToggleBtn" class="mode-btn" onclick="toggleMode()">🎬 Arena Mode</button>
-        <span id="itemsTxt">Items: None</span>
-      </div>
-      <hr style="border-color:#334155;margin:6px 0;">
-      <div class="row"><span id="bossName">Boss</span><span id="bossHpTxt">0 / 0</span></div>
-      <div class="bar-bg"><div id="bossBar" class="bar-fill boss-fill" style="width:100%"></div></div>
-      <div id="bossTags"></div>
-      <div class="row" style="margin-top:4px;"><span id="heroName">Hero</span><span id="heroHpTxt">0 / 0</span></div>
-      <div class="bar-bg"><div id="heroBar" class="bar-fill hero-fill" style="width:100%"></div></div>
-      <div id="heroTags"></div>
-    </div>
-
-    <div id="shopCard" class="card hidden" style="border-color:#fbbf24;">
-      <h3 style="color:#fbbf24;">🛒 Item Shop (Search # or Name)</h3>
-      <input id="shopSearch" class="search-input" type="text" placeholder="🔍 Search item # (e.g. 1) or name..." oninput="renderShopBtns()">
-      <div id="shopBtns" class="grid scroll-box" style="max-height:175px;margin-bottom:0;"></div>
-    </div>
-
-    <div id="actCard" class="card">
-      <div class="grid">
-        <button id="btn0" onclick="act(0)">0. Basic Attack</button>
-        <button id="btn1" onclick="act(1)">1. Skill 1</button>
-        <button id="btn2" onclick="act(2)">2. Skill 2</button>
-        <button id="btn3" class="ult" onclick="act(3)">3. Ultimate</button>
-      </div>
-    </div>
-
-    <div id="log"></div>
-    <div id="endBtns" class="grid hidden" style="margin-top:10px;">
-      <button style="text-align:center;background:#16a34a;" onclick="startGame()">⚔️ Play Again</button>
-      <button style="text-align:center;background:#475569;" onclick="backToLobby()">🔄 Back to Lobby</button>
-    </div>
-  </div>
-</div>
 <script>
 const ROLES = new Array("All", "Warrior", "Assassin", "Marksman", "Tank", "Mage", "Support");
 const NEWBIE_HEROES = new Array(3, 1);
@@ -808,4 +740,3 @@ initLobby();
 </script>
 </body>
 </html>
-window.onerror = function(msg, url, line) { alert("出錯行數: " + line + " | 原因: " + msg); };
