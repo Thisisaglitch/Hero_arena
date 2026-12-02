@@ -16,11 +16,20 @@
   .bar-wrap { height: 12px; background: #020617; border: 1px solid #475569; border-radius: 4px; overflow: hidden; }
   .bar-hero { height: 100%; background: linear-gradient(90deg, #16a34a, #4ade80); transition: width 0.1s; }
   .bar-boss { height: 100%; background: linear-gradient(90deg, #f97316, #dc2626); float: right; transition: width 0.1s; }
-  .vs-badge { font-size: 18px; font-weight: 900; color: #fbbf24; text-shadow: 0 0 10px #ea580c, 0 2px 4px #000; }
+  .vs-badge { font-size: 16px; font-weight: 900; color: #fbbf24; text-shadow: 0 0 10px #ea580c; text-align: center; }
 
-  .roster-bar { position: absolute; top: 56px; left: 10px; right: 10px; display: flex; gap: 4px; flex-wrap: wrap; pointer-events: auto; }
-  .r-btn { background: rgba(15, 23, 42, 0.85); color: #cbd5e1; border: 1px solid #475569; border-radius: 6px; padding: 4px 7px; font-size: 10.5px; font-weight: bold; cursor: pointer; }
-  .r-btn.active { background: #2563eb; color: #fff; border-color: #fbbf24; box-shadow: 0 0 8px rgba(251,191,36,0.5); }
+  .top-controls { position: absolute; top: 56px; left: 10px; right: 10px; display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; pointer-events: auto; }
+  .btn-group { display: flex; gap: 4px; flex-wrap: wrap; }
+  .r-btn { background: rgba(15, 23, 42, 0.85); color: #cbd5e1; border: 1px solid #475569; border-radius: 6px; padding: 4px 6px; font-size: 10px; font-weight: bold; cursor: pointer; }
+  .r-btn.active { background: #2563eb; color: #fff; border-color: #fbbf24; }
+  .b-btn.active { background: #b91c1c; color: #fff; border-color: #fbbf24; }
+
+  /* 15秒自動彈出時間靜止神裝商店 */
+  #shopModal { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78); display: flex; align-items: center; justify-content: center; pointer-events: auto; z-index: 20; padding: 16px; }
+  .shop-box { background: #1e293b; border: 2px solid #fbbf24; border-radius: 14px; padding: 14px; width: 100%; max-width: 440px; box-shadow: 0 0 30px rgba(251, 191, 36, 0.4); }
+  .shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .item-btn { background: #b45309; color: #fff; border: 1px solid #fde047; border-radius: 8px; padding: 8px; text-align: left; font-weight: bold; font-size: 12px; cursor: pointer; }
+  .hidden { display: none !important; }
 
   #joyZone { position: absolute; bottom: 20px; left: 20px; width: 120px; height: 120px; border-radius: 50%; background: rgba(15, 23, 42, 0.45); border: 2px solid rgba(56, 189, 248, 0.5); pointer-events: auto; touch-action: none; }
   #joyKnob { position: absolute; top: 38px; left: 38px; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle, #38bdf8, #0284c7); box-shadow: 0 0 12px #38bdf8; pointer-events: none; }
@@ -43,25 +52,42 @@
     <div class="fighter-hud" style="border-color:#38bdf8;">
       <div class="hud-top-row"><span id="hName">ARTHUR</span><span id="hHpTxt">20000 / 20000</span></div>
       <div class="bar-wrap"><div id="hBar" class="bar-hero" style="width:100%"></div></div>
-      <div id="hBuffTxt" style="font-size:10px;color:#38bdf8;margin-top:2px;">READY</div>
+      <div id="hBuffTxt" style="font-size:10px;color:#38bdf8;margin-top:2px;">ITEMS: NONE</div>
     </div>
-    <div class="vs-badge">VS</div>
+    <div class="vs-badge"><div id="timerTxt" style="font-size:11px;color:#38bdf8;">0s</div>VS</div>
     <div class="fighter-hud" style="border-color:#ef4444;">
-      <div class="hud-top-row"><span id="bHpTxt">90000 / 90000</span><span id="bName">MAGMA GOLEM</span></div>
+      <div class="hud-top-row"><span id="bHpTxt">70000 / 70000</span><span id="bName">VOID OVERLORD</span></div>
       <div class="bar-wrap"><div id="bBar" class="bar-boss" style="width:100%"></div></div>
       <div id="bBuffTxt" style="font-size:10px;color:#fb923c;margin-top:2px;text-align:right;">GIANT FIST</div>
     </div>
   </div>
 
-  <div class="roster-bar" id="rosterBar">
-    <button class="r-btn active" onclick="selectHero(1, this)">#1 Arthur</button>
-    <button class="r-btn" onclick="selectHero(2, this)">#2 Shadow</button>
-    <button class="r-btn" onclick="selectHero(3, this)">#3 Titan</button>
-    <button class="r-btn" onclick="selectHero(4, this)">#4 Valkyrie</button>
-    <button class="r-btn" onclick="selectHero(5, this)">#5 Sage</button>
-    <button class="r-btn" onclick="selectHero(6, this)">#6 Sword</button>
-    <button class="r-btn" onclick="selectHero(7, this)">#7 Warlord</button>
-    <button class="r-btn" style="background:#16a34a;color:#fff;border-color:#4ade80;" onclick="resetGame()">🔄</button>
+  <div class="top-controls">
+    <div class="btn-group" id="rosterBar">
+      <button class="r-btn active" onclick="selectHero(1, this)">#1 Arthur</button>
+      <button class="r-btn" onclick="selectHero(2, this)">#2 Shadow</button>
+      <button class="r-btn" onclick="selectHero(3, this)">#3 Titan</button>
+      <button class="r-btn" onclick="selectHero(4, this)">#4 Valkyrie</button>
+      <button class="r-btn" onclick="selectHero(5, this)">#5 Sage</button>
+      <button class="r-btn" onclick="selectHero(6, this)">#6 Sword</button>
+      <button class="r-btn" onclick="selectHero(7, this)">#7 Warlord</button>
+    </div>
+    <div class="btn-group" id="bossBar">
+      <button class="r-btn b-btn active" onclick="selectBoss(1, this)">👾 Overlord</button>
+      <button class="r-btn b-btn" onclick="selectBoss(2, this)">🦖 Tyrant</button>
+      <button class="r-btn b-btn" onclick="selectBoss(3, this)">🐲 Dragon</button>
+      <button class="r-btn" style="background:#16a34a;color:#fff;" onclick="resetGame()">🔄</button>
+    </div>
+  </div>
+
+  <div id="shopModal" class="hidden">
+    <div class="shop-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="color:#fbbf24;font-size:15px;">🛒 15s Armory Shop (Time Paused)</strong>
+        <button class="r-btn" onclick="closeShop()">Skip ✖</button>
+      </div>
+      <div id="shopGrid" class="shop-grid"></div>
+    </div>
   </div>
 
   <div id="joyZone"><div id="joyKnob"></div></div>
@@ -140,11 +166,8 @@ function drawPine(x, y, s) {
   tiers.forEach(t => {
     ctx.fillStyle = t.c;
     ctx.beginPath();
-    ctx.moveTo(0, t.y - t.h);
-    ctx.lineTo(-t.w, t.y);
-    ctx.lineTo(t.w, t.y);
-    ctx.closePath();
-    ctx.fill();
+    ctx.moveTo(0, t.y - t.h); ctx.lineTo(-t.w, t.y); ctx.lineTo(t.w, t.y);
+    ctx.closePath(); ctx.fill();
   });
   ctx.restore();
 }
@@ -159,37 +182,21 @@ function drawArcadeMap() {
 
   ctx.fillStyle = "#0f172a";
   ctx.beginPath();
-  ctx.moveTo(0, roadTop);
-  ctx.lineTo(0, roadTop - 90);
-  ctx.lineTo(W * 0.22, roadTop - 175);
-  ctx.lineTo(W * 0.48, roadTop - 105);
-  ctx.lineTo(W * 0.76, roadTop - 190);
-  ctx.lineTo(W, roadTop - 110);
-  ctx.lineTo(W, roadTop);
+  ctx.moveTo(0, roadTop); ctx.lineTo(0, roadTop - 90);
+  ctx.lineTo(W * 0.22, roadTop - 175); ctx.lineTo(W * 0.48, roadTop - 105);
+  ctx.lineTo(W * 0.76, roadTop - 190); ctx.lineTo(W, roadTop - 110); ctx.lineTo(W, roadTop);
   ctx.fill();
 
   const trees = new Array(0.07, 0.16, 0.27, 0.73, 0.84, 0.93);
   trees.forEach((rx, i) => drawPine(W * rx, roadTop + 4, i % 2 === 0 ? 1.15 : 0.9));
 
-  ctx.fillStyle = "#14532d";
-  ctx.fillRect(0, roadTop, W, H - roadTop);
-  ctx.fillStyle = "#16a34a";
-  ctx.fillRect(0, roadTop, W, 6);
+  ctx.fillStyle = "#14532d"; ctx.fillRect(0, roadTop, W, H - roadTop);
+  ctx.fillStyle = "#16a34a"; ctx.fillRect(0, roadTop, W, 6);
 
   const roadGrad = ctx.createLinearGradient(0, roadTop + 14, 0, H - 18);
-  roadGrad.addColorStop(0, "#334155");
-  roadGrad.addColorStop(1, "#1e293b");
+  roadGrad.addColorStop(0, "#334155"); roadGrad.addColorStop(1, "#1e293b");
   ctx.fillStyle = roadGrad;
   ctx.fillRect(0, roadTop + 14, W, H - roadTop - 28);
-
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.15)";
-  ctx.lineWidth = 2;
-  for (let gx = 40; gx < W; gx += 90) {
-    ctx.beginPath();
-    ctx.moveTo(gx, roadTop + 14);
-    ctx.lineTo(gx - 25, H - 14);
-    ctx.stroke();
-  }
 }
 
 const floats = new Array();
@@ -197,8 +204,7 @@ const slashes = new Array();
 
 function addFloat(x, y, dmg, isCrit, label) {
   floats.push({
-    x: x + (Math.random() * 24 - 12),
-    y: y,
+    x: x + (Math.random() * 24 - 12), y: y,
     text: label ? label : (isCrit ? ("CRIT " + dmg + "!") : String(dmg)),
     isCrit: isCrit,
     color: label ? "#4ade80" : (isCrit ? "#fbbf24" : "#ffffff"),
@@ -206,17 +212,13 @@ function addFloat(x, y, dmg, isCrit, label) {
   });
 }
 
-// 《原神》時間靜止鏡頭拉近大招特寫光線與奧義橫幅
 function drawUltCutIn(ultFx) {
   if (!ultFx || ultFx.t <= 0) return;
   ctx.save();
   ctx.fillStyle = "rgba(2, 6, 23, 0.62)";
   ctx.fillRect(0, 0, W, H);
-
-  // 高速放射狀元素光線
   const cx = W * 0.5, cy = H * 0.5;
-  ctx.strokeStyle = ultFx.color;
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = ultFx.color; ctx.lineWidth = 3;
   for (let i = 0; i < 18; i++) {
     const ang = (i / 18) * Math.PI * 2 + ultFx.t * 2;
     ctx.beginPath();
@@ -224,126 +226,95 @@ function drawUltCutIn(ultFx) {
     ctx.lineTo(cx + Math.cos(ang) * W, cy + Math.sin(ang) * W);
     ctx.stroke();
   }
-
-  // 底部奧義橫幅
   ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
   ctx.fillRect(0, H * 0.72, W, 48);
-  ctx.strokeStyle = ultFx.color;
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = ultFx.color; ctx.lineWidth = 3;
   ctx.strokeRect(-4, H * 0.72, W + 8, 48);
-
   ctx.font = "italic 900 26px system-ui, sans-serif";
-  ctx.fillStyle = "#ffffff";
-  ctx.textAlign = "center";
+  ctx.fillStyle = "#ffffff"; ctx.textAlign = "center";
   ctx.fillText("⚡ " + ultFx.title + " ⚡", W * 0.5, H * 0.72 + 33);
   ctx.restore();
 }
+
 function updateAndDrawFx(dt) {
   for (let i = slashes.length - 1; i >= 0; i--) {
     const s = slashes[i];
     s.life -= dt * 3.2;
     if (s.life <= 0) { slashes.splice(i, 1); continue; }
-    ctx.save();
-    ctx.globalAlpha = s.life;
-    ctx.strokeStyle = s.color;
-    ctx.lineWidth = s.w || 6;
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, s.r, -0.75, 0.75);
-    ctx.stroke();
-    ctx.restore();
+    ctx.save(); ctx.globalAlpha = s.life; ctx.strokeStyle = s.color; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, -0.75, 0.75); ctx.stroke(); ctx.restore();
   }
-
   for (let i = floats.length - 1; i >= 0; i--) {
     const f = floats[i];
-    f.y -= 55 * dt;
-    f.life -= dt * 1.15;
+    f.y -= 55 * dt; f.life -= dt * 1.15;
     if (f.life <= 0) { floats.splice(i, 1); continue; }
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, f.life);
+    ctx.save(); ctx.globalAlpha = Math.max(0, f.life);
     ctx.font = f.isCrit ? "900 28px system-ui, sans-serif" : "800 18px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.lineWidth = f.isCrit ? 5 : 3;
-    ctx.strokeStyle = "#000000";
-    ctx.strokeText(f.text, f.x, f.y);
-    ctx.fillStyle = f.color;
-    ctx.fillText(f.text, f.x, f.y);
-    ctx.restore();
+    ctx.textAlign = "center"; ctx.lineWidth = f.isCrit ? 5 : 3; ctx.strokeStyle = "#000000";
+    ctx.strokeText(f.text, f.x, f.y); ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y); ctx.restore();
   }
 }
 
-function drawMagmaGolem(b) {
+// 三大首領專屬 2D 巨拳巨像建模（#1 暗紫虛空主宰 / #2 赤紅深淵暴君 / #3 青藍風暴龍王）
+function drawBossModel(b) {
+  const pal = b.id === 1 ? { body: "#3b0764", edge: "#a855f7", core: "#e879f9", fist: "#7e22ce" }
+            : b.id === 2 ? { body: "#7f1d1d", edge: "#f97316", core: "#fbbf24", fist: "#ea580c" }
+            : { body: "#0c4a6e", edge: "#38bdf8", core: "#bae6fd", fist: "#0284c7" };
+
   ctx.save();
   ctx.translate(b.x, groundY);
+  if (b.id === 3) ctx.scale(1.15, 1.15);
 
   if (b.state === "windup") {
-    const warnW = 160;
+    const warnW = 165;
     const wx = b.facing === -1 ? -warnW - 10 : 10;
-    ctx.fillStyle = "rgba(239, 68, 68, 0.28)";
-    ctx.fillRect(wx, -18, warnW, 24);
-    ctx.strokeStyle = "#ef4444";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(wx, -18, warnW, 24);
+    ctx.fillStyle = "rgba(239, 68, 68, 0.28)"; ctx.fillRect(wx, -18, warnW, 24);
+    ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 2; ctx.strokeRect(wx, -18, warnW, 24);
   }
 
   ctx.fillStyle = "rgba(0,0,0,0.45)";
-  ctx.beginPath();
-  ctx.ellipse(0, 6, 56, 12, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, 6, 56, 12, 0, 0, Math.PI * 2); ctx.fill();
 
   ctx.scale(b.facing, 1);
   if (b.hitFlash > 0) ctx.filter = "brightness(2.2)";
 
-  ctx.fillStyle = "#451a03";
-  ctx.fillRect(-34, -42, 22, 42);
-  ctx.fillRect(12, -42, 22, 42);
+  // 風暴龍王專屬雷電光翼
+  if (b.id === 3) {
+    ctx.fillStyle = "rgba(56, 189, 248, 0.45)";
+    ctx.beginPath(); ctx.moveTo(-20, -110); ctx.lineTo(-85, -165); ctx.lineTo(-40, -75); ctx.fill();
+  }
 
-  ctx.fillStyle = "#7f1d1d";
-  ctx.beginPath();
-  ctx.roundRect(-52, -138, 104, 102, 18);
-  ctx.fill();
-  ctx.strokeStyle = "#f97316";
-  ctx.lineWidth = 3;
-  ctx.stroke();
+  ctx.fillStyle = "#1e1b4b";
+  ctx.fillRect(-34, -42, 22, 42); ctx.fillRect(12, -42, 22, 42);
 
-  ctx.fillStyle = "#fbbf24";
-  ctx.beginPath();
-  ctx.moveTo(0, -112); ctx.lineTo(18, -92); ctx.lineTo(0, -72); ctx.lineTo(-18, -92);
-  ctx.closePath();
-  ctx.fill();
+  ctx.fillStyle = pal.body;
+  ctx.beginPath(); ctx.roundRect(-52, -138, 104, 102, 18); ctx.fill();
+  ctx.strokeStyle = pal.edge; ctx.lineWidth = 3; ctx.stroke();
 
-  ctx.fillStyle = "#fef08a";
-  ctx.fillRect(16, -126, 12, 6);
+  ctx.fillStyle = pal.core;
+  ctx.beginPath(); ctx.moveTo(0, -112); ctx.lineTo(18, -92); ctx.lineTo(0, -72); ctx.lineTo(-18, -92); ctx.closePath(); ctx.fill();
+
+  ctx.fillStyle = "#fef08a"; ctx.fillRect(16, -126, 12, 6);
 
   let fistX = 48, fistY = -74, fistR = 28;
   if (b.state === "windup") { fistX = -25; fistY = -148; fistR = 34; }
   else if (b.state === "punch") { fistX = 118; fistY = -42; fistR = 38; }
 
-  ctx.strokeStyle = "#991b1b";
-  ctx.lineWidth = 18;
-  ctx.beginPath();
-  ctx.moveTo(22, -104); ctx.lineTo(fistX, fistY);
-  ctx.stroke();
+  ctx.strokeStyle = pal.edge; ctx.lineWidth = 18;
+  ctx.beginPath(); ctx.moveTo(22, -104); ctx.lineTo(fistX, fistY); ctx.stroke();
 
-  ctx.fillStyle = b.state === "windup" ? "#ef4444" : "#ea580c";
-  ctx.beginPath();
-  ctx.arc(fistX, fistY, fistR, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = "#fde047";
-  ctx.lineWidth = 3;
-  ctx.stroke();
+  ctx.fillStyle = b.state === "windup" ? "#ef4444" : pal.fist;
+  ctx.beginPath(); ctx.arc(fistX, fistY, fistR, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#fde047"; ctx.lineWidth = 3; ctx.stroke();
 
   ctx.restore();
 }
-
-// 全 7 大英雄專屬 2D 立體人物建模
 function drawHeroModel(p) {
   ctx.save();
   ctx.translate(p.x, groundY);
 
   ctx.fillStyle = "rgba(0,0,0,0.45)";
-  ctx.beginPath();
-  ctx.ellipse(0, 4, 28, 8, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, 4, 28, 8, 0, 0, Math.PI * 2); ctx.fill();
 
   if (p.invulnT > 0) {
     ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 3;
@@ -357,16 +328,13 @@ function drawHeroModel(p) {
   if (p.dodgeT > 0) ctx.globalAlpha = 0.45;
 
   ctx.fillStyle = "#1e293b";
-  ctx.fillRect(-12, -26, 9, 26);
-  ctx.fillRect(3, -26, 9, 26);
+  ctx.fillRect(-12, -26, 9, 26); ctx.fillRect(3, -26, 9, 26);
 
   if (p.id === 1) {
-    // #1 Arthur: 藍金聖騎士重甲 + 黃金聖劍
     ctx.fillStyle = "#2563eb"; ctx.fillRect(-16, -64, 32, 38);
     ctx.fillStyle = "#fbbf24"; ctx.fillRect(-10, -84, 20, 20);
     ctx.fillStyle = "#e2e8f0"; ctx.fillRect(16, p.swingT > 0 ? -48 : -86, p.swingT > 0 ? 48 : 8, p.swingT > 0 ? 10 : 52);
   } else if (p.id === 2) {
-    // #2 Shadow: 紫黑暗影刺客 + 雙持紫刃
     ctx.fillStyle = "#3b0764";
     ctx.beginPath(); ctx.moveTo(-16, -26); ctx.lineTo(0, -68); ctx.lineTo(16, -26); ctx.fill();
     ctx.fillStyle = "#581c87";
@@ -374,7 +342,6 @@ function drawHeroModel(p) {
     ctx.fillStyle = "#c084fc";
     ctx.fillRect(12, -52, 28, 5); ctx.fillRect(-18, -44, 24, 5);
   } else if (p.id === 3) {
-    // #3 Titan: 紅棕狂戰士 + 雙巨斧
     ctx.fillStyle = p.rageT > 0 ? "#dc2626" : "#9a3412";
     ctx.fillRect(-20, -68, 40, 42);
     ctx.fillStyle = "#fed7aa";
@@ -383,7 +350,6 @@ function drawHeroModel(p) {
     ctx.fillStyle = "#e2e8f0";
     ctx.beginPath(); ctx.arc(24, -66, 14, -1.2, 1.2); ctx.fill();
   } else if (p.id === 4) {
-    // #4 Valkyrie: 金紅雙馬尾射手 + 雙管重砲
     ctx.fillStyle = "#e11d48"; ctx.fillRect(-13, -62, 26, 36);
     ctx.fillStyle = "#fde047";
     ctx.beginPath(); ctx.arc(0, -74, 10, 0, Math.PI * 2); ctx.fill();
@@ -391,7 +357,6 @@ function drawHeroModel(p) {
     ctx.fillStyle = "#475569"; ctx.fillRect(10, -54, 34, 12);
     ctx.fillStyle = "#fbbf24"; ctx.fillRect(38, -56, 8, 16);
   } else if (p.id === 5) {
-    // #5 Sage (Grandmaster): 青金仙師長袍 + 黃金戒尺 + 懸浮法燈
     ctx.fillStyle = "#0f766e"; ctx.fillRect(-15, -66, 30, 40);
     ctx.fillStyle = "#fef3c7";
     ctx.beginPath(); ctx.arc(0, -76, 11, 0, Math.PI * 2); ctx.fill();
@@ -399,7 +364,6 @@ function drawHeroModel(p) {
     ctx.fillRect(14, p.swingT > 0 ? -50 : -82, p.swingT > 0 ? 44 : 7, p.swingT > 0 ? 8 : 48);
     ctx.beginPath(); ctx.arc(-20, -86, 6, 0, Math.PI * 2); ctx.fill();
   } else if (p.id === 6) {
-    // #6 Sword (Sword Saint): 白衣青帶劍客 + 寒光青蓮長劍
     ctx.fillStyle = "#f8fafc"; ctx.fillRect(-13, -64, 26, 38);
     ctx.fillStyle = "#0284c7"; ctx.fillRect(-13, -46, 26, 6);
     ctx.fillStyle = "#fde68a";
@@ -407,22 +371,20 @@ function drawHeroModel(p) {
     ctx.fillStyle = "#38bdf8";
     ctx.fillRect(14, p.swingT > 0 ? -50 : -88, p.swingT > 0 ? 52 : 5, p.swingT > 0 ? 6 : 56);
   } else if (p.id === 7) {
-    // #7 Warlord: 黑金魔神重甲 + 雙翎羽 + 血紅方天戰戟
     ctx.fillStyle = "#18181b"; ctx.fillRect(-18, -68, 36, 42);
     ctx.strokeStyle = "#f43f5e"; ctx.lineWidth = 2; ctx.strokeRect(-18, -68, 36, 42);
     ctx.fillStyle = "#fbbf24";
     ctx.beginPath(); ctx.arc(0, -78, 11, 0, Math.PI * 2); ctx.fill();
-    // 頭頂雙翎羽
     ctx.strokeStyle = "#f43f5e"; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(-4, -88); ctx.quadraticCurveTo(-24, -112, -32, -96); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(4, -88); ctx.quadraticCurveTo(-16, -116, -26, -102); ctx.stroke();
-    // 血紅長柄方天戰戟
     ctx.fillStyle = "#ef4444"; ctx.fillRect(18, -96, 6, 70);
     ctx.beginPath(); ctx.arc(24, -84, 15, -1.3, 1.3); ctx.fill();
   }
 
   ctx.restore();
 }
+
 const HERO_DATA = {
   1: { name: "ARTHUR", hp: 20000, spd: 250, s1Tag: "DMG", s2Tag: "SHIELD", s3Tag: "EXEC", cd1: 6, cd2: 8, cd3: 18, ultName: "SACRED JUDGMENT", ultColor: "#fbbf24" },
   2: { name: "SHADOW", hp: 12000, spd: 340, s1Tag: "DASH", s2Tag: "DODGE", s3Tag: "INVULN", cd1: 6, cd2: 10, cd3: 18, ultName: "DEATH STRIKE", ultColor: "#c084fc" },
@@ -433,8 +395,59 @@ const HERO_DATA = {
   7: { name: "WARLORD", hp: 17000, spd: 270, s1Tag: "CLEAVE", s2Tag: "SHIELD", s3Tag: "DEMON", cd1: 10, cd2: 6, cd3: 24, ultName: "DEMON DESCENT", ultColor: "#f43f5e" }
 };
 
-let P = {}, B = {}, ultFx = null, lastTime = 0, shakeT = 0;
+const BOSS_DATA = {
+  1: { name: "VOID OVERLORD", hp: 70000, atk: 1100, spd: 125 },
+  2: { name: "ABYSS TYRANT", hp: 40000, atk: 1900, spd: 165 },
+  3: { name: "STORM DRAGON", hp: 120000, atk: 2600, spd: 145 }
+};
 
+const ITEM_DATA = {
+  1: { name: "Swift Boots", desc: "All Skill CD -20%" },
+  2: { name: "Omen Armor", desc: "Boss Damage -20%" },
+  3: { name: "Infinity Edge", desc: "+40% Crit Rate (Gold Big Dmg)" },
+  4: { name: "Executioner", desc: "Ultimate 1.5x when Boss < 30% HP" },
+  5: { name: "Phoenix Crest", desc: "All Healing +50%" }
+};
+
+let P = {}, B = {}, ultFx = null, lastTime = 0, shakeT = 0, shopOpen = false;
+
+function hasItem(id) { return P.items && P.items.includes(id); }
+
+function getSkillCd(base) { return hasItem(1) ? Number((base * 0.8).toFixed(1)) : base; }
+
+function healP(amt) {
+  if (amt <= 0) return;
+  if (hasItem(5)) amt = Math.round(amt * 1.5);
+  if (B.id === 3 && P.elapsed > 30) amt = Math.round(amt * 0.4);
+  const old = P.hp;
+  P.hp = Math.min(P.maxHp, P.hp + amt);
+  if (P.hp > old) addFloat(P.x, groundY - 95, 0, false, "+" + Math.round(P.hp - old));
+}
+
+function openShop() {
+  if (P.items.length >= 3) return;
+  const avail = Object.keys(ITEM_DATA).map(Number).filter(id => !hasItem(id));
+  if (avail.length === 0) return;
+  shopOpen = true;
+  moveX = 0; joyActive = false;
+  joyKnob.style.transform = "translateX(0px)";
+  const sg = document.getElementById("shopGrid");
+  sg.innerHTML = "";
+  avail.forEach(id => {
+    const it = ITEM_DATA[id];
+    const btn = document.createElement("button");
+    btn.className = "item-btn";
+    btn.innerHTML = "#" + id + " " + it.name + "<br><span style='font-size:10px;font-weight:normal;color:#fef3c7;'>" + it.desc + "</span>";
+    btn.onclick = () => { P.items.push(id); closeShop(); };
+    sg.appendChild(btn);
+  });
+  document.getElementById("shopModal").classList.remove("hidden");
+}
+
+function closeShop() {
+  shopOpen = false;
+  document.getElementById("shopModal").classList.add("hidden");
+}
 function selectHero(id, btnEl) {
   document.querySelectorAll("#rosterBar .r-btn").forEach(b => b.classList.remove("active"));
   if (btnEl) btnEl.classList.add("active");
@@ -442,23 +455,34 @@ function selectHero(id, btnEl) {
   resetGame();
 }
 
+function selectBoss(id, btnEl) {
+  document.querySelectorAll("#bossBar .b-btn").forEach(b => b.classList.remove("active"));
+  if (btnEl) btnEl.classList.add("active");
+  B.id = id;
+  resetGame();
+}
+
 function resetGame() {
   const hid = P.id || 1;
+  const bid = B.id || 1;
   const d = HERO_DATA[hid];
+  const bd = BOSS_DATA[bid];
   P = {
     id: hid, x: Math.round(W * 0.25), facing: 1,
     hp: d.hp, maxHp: d.hp, shield: 0,
-    cd1: 0, cd2: 0, cd3: 0,
+    cd1: 0, cd2: 0, cd3: 0, items: [], elapsed: 0, nextShopT: 15,
     invulnT: 0, dodgeT: 0, drT: 0, drVal: 0, rageT: 0, boost: 1, empA: false, swingT: 0,
     stacks: 0, qi: 0, dashStreak: 0, enchStacks: 0, enchT: 0, sweepReady: false
   };
   B = {
-    x: Math.round(W * 0.72), facing: -1,
-    hp: 90000, maxHp: 90000, atk: 1600,
-    state: "chase", timer: 0, cd: 1.5, hitFlash: 0, stunT: 0
+    id: bid, x: Math.round(W * 0.72), facing: -1,
+    hp: bd.hp, maxHp: bd.hp, atk: bd.atk, spd: bd.spd,
+    state: "chase", timer: 0, cd: 1.4, hitFlash: 0, stunT: 0
   };
   ultFx = null;
+  closeShop();
   document.getElementById("hName").textContent = d.name;
+  document.getElementById("bName").textContent = bd.name;
   document.getElementById("s1Lbl").textContent = d.s1Tag;
   document.getElementById("s2Lbl").textContent = d.s2Tag;
   document.getElementById("s3Lbl").textContent = d.s3Tag;
@@ -471,12 +495,15 @@ function triggerUlt(d) {
   shakeT = 0.28;
 }
 
-function dealToBoss(rawDmg, range, color) {
-  if (B.hp <= 0) return;
+function dealToBoss(rawDmg, range, color, isUlt) {
+  if (B.hp <= 0) return 0;
   const dist = Math.abs(B.x - P.x);
-  if (dist > range) return;
-  const isCrit = Math.random() < 0.35;
-  const finalDmg = Math.round(rawDmg * P.boost * (P.rageT > 0 ? 1.2 : 1) * (isCrit ? 2.0 : 1));
+  if (dist > range) return 0;
+  const critRate = 0.25 + (hasItem(3) ? 0.40 : 0);
+  const isCrit = Math.random() < critRate;
+  let mult = P.boost * (P.rageT > 0 ? 1.2 : 1) * (isCrit ? 2.0 : 1);
+  if (isUlt && hasItem(4) && B.hp < B.maxHp * 0.3) mult *= 1.5;
+  const finalDmg = Math.round(rawDmg * mult);
   P.boost = 1;
   B.hp = Math.max(0, B.hp - finalDmg);
   B.hitFlash = 0.14;
@@ -487,107 +514,107 @@ function dealToBoss(rawDmg, range, color) {
 }
 
 function useSkill(slot) {
-  if (P.hp <= 0 || B.hp <= 0) return;
+  if (P.hp <= 0 || B.hp <= 0 || shopOpen) return;
   const d = HERO_DATA[P.id];
   if (slot === 1 && P.cd1 > 0) return;
   if (slot === 2 && P.cd2 > 0) return;
   if (slot === 3 && P.cd3 > 0) return;
 
   P.swingT = 0.22;
-  if (slot === 1) P.cd1 = d.cd1;
-  if (slot === 2) P.cd2 = d.cd2;
-  if (slot === 3) { P.cd3 = d.cd3; triggerUlt(d); }
+  if (slot === 1) P.cd1 = getSkillCd(d.cd1);
+  if (slot === 2) P.cd2 = getSkillCd(d.cd2);
+  if (slot === 3) { P.cd3 = getSkillCd(d.cd3); triggerUlt(d); }
 
   if (P.id === 1) {
-    if (slot === 0) dealToBoss(800, 155, "#60a5fa");
-    if (slot === 1) { dealToBoss(2000, 180, "#fbbf24"); P.boost = 1.3; P.hp = Math.min(P.maxHp, P.hp + 500); addFloat(P.x, groundY - 95, 0, false, "+500"); }
-    if (slot === 2) { P.shield += 2500; dealToBoss(2000, 190, "#38bdf8"); addFloat(P.x, groundY - 95, 0, false, "+2500 SHIELD"); }
-    if (slot === 3) { dealToBoss(4000 + Math.round(0.12 * (B.maxHp - B.hp)), 220, "#fde047"); P.hp = Math.min(P.maxHp, P.hp + 2500); addFloat(P.x, groundY - 95, 0, false, "+2500"); }
+    if (slot === 0) dealToBoss(800, 155, "#60a5fa", false);
+    if (slot === 1) { dealToBoss(2000, 180, "#fbbf24", false); P.boost = 1.3; healP(500); }
+    if (slot === 2) { P.shield += 2500; dealToBoss(2000, 190, "#38bdf8", false); addFloat(P.x, groundY - 95, 0, false, "+2500 SHIELD"); }
+    if (slot === 3) { dealToBoss(4000 + Math.round(0.12 * (B.maxHp - B.hp)), 220, "#fde047", true); healP(2500); }
   } else if (P.id === 2) {
-    if (slot === 0) { dealToBoss(P.empA ? 1500 : 700, 150, "#c084fc"); if (P.empA) { P.cd3 = Math.max(0, P.cd3 - 2); P.empA = false; } }
-    if (slot === 1) { P.x = Math.max(50, Math.min(W - 50, P.x + P.facing * 150)); P.empA = true; dealToBoss(1500, 170, "#c084fc"); }
+    if (slot === 0) { dealToBoss(P.empA ? 1500 : 700, 150, "#c084fc", false); if (P.empA) { P.cd3 = Math.max(0, P.cd3 - 2); P.empA = false; } }
+    if (slot === 1) { P.x = Math.max(50, Math.min(W - 50, P.x + P.facing * 150)); P.empA = true; dealToBoss(1500, 170, "#c084fc", false); }
     if (slot === 2) { P.dodgeT = 5.0; addFloat(P.x, groundY - 95, 0, false, "DODGE UP"); }
-    if (slot === 3) { P.invulnT = 1.5; dealToBoss(5000 + Math.round(0.05 * B.maxHp), 200, "#e879f9"); }
+    if (slot === 3) { P.invulnT = 1.5; dealToBoss(5000 + Math.round(0.05 * B.maxHp), 200, "#e879f9", true); }
   } else if (P.id === 3) {
-    if (slot === 0) dealToBoss(450, 160, "#f97316");
-    if (slot === 1) { dealToBoss(800, 170, "#fb923c"); P.hp = Math.min(P.maxHp, P.hp + 1200); addFloat(P.x, groundY - 95, 0, false, "+1200"); }
-    if (slot === 2) { dealToBoss(2200, 190, "#ef4444"); }
-    if (slot === 3) { P.rageT = 6.0; P.hp = Math.min(P.maxHp, P.hp + 4500); addFloat(P.x, groundY - 95, 0, false, "RAGE +4500"); }
+    if (slot === 0) dealToBoss(450, 160, "#f97316", false);
+    if (slot === 1) { dealToBoss(800, 170, "#fb923c", false); healP(1200); }
+    if (slot === 2) { dealToBoss(2200, 190, "#ef4444", false); }
+    if (slot === 3) { P.rageT = 6.0; healP(4500); }
   } else if (P.id === 4) {
-    if (slot === 0) { dealToBoss(P.empA ? 2500 + Math.round(0.03 * B.maxHp) : 1800, 390, "#fbbf24"); P.empA = false; P.cd1 = Math.max(0, P.cd1 - 1.0); P.cd2 = Math.max(0, P.cd2 - 1.0); }
+    if (slot === 0) { dealToBoss(P.empA ? 2500 + Math.round(0.03 * B.maxHp) : 1800, 390, "#fbbf24", false); P.empA = false; P.cd1 = Math.max(0, P.cd1 - 1.0); P.cd2 = Math.max(0, P.cd2 - 1.0); }
     if (slot === 1) { P.x = Math.max(50, Math.min(W - 50, P.x + (moveX !== 0 ? Math.sign(moveX) : -P.facing) * 140)); P.invulnT = 1.0; P.empA = true; addFloat(P.x, groundY - 95, 0, false, "INVULN ROLL"); }
-    if (slot === 2) { P.drT = 3.0; P.drVal = 0.25; dealToBoss(800, 370, "#f43f5e"); addFloat(P.x, groundY - 95, 0, false, "GUARD"); }
-    if (slot === 3) { dealToBoss(4500, 440, "#fde047"); P.hp = Math.min(P.maxHp, P.hp + 2000); addFloat(P.x, groundY - 95, 0, false, "+2000"); }
+    if (slot === 2) { P.drT = 3.0; P.drVal = 0.25; dealToBoss(800, 370, "#f43f5e", false); addFloat(P.x, groundY - 95, 0, false, "GUARD"); }
+    if (slot === 3) { dealToBoss(4500, 440, "#fde047", true); healP(2000); }
   } else if (P.id === 5) {
-    if (slot === 0) dealToBoss(750 + P.stacks * 750, 165, "#2dd4bf");
-    if (slot === 1) { B.stunT = 2.0; dealToBoss(1000, 185, "#fbbf24"); addFloat(B.x, groundY - 145, 0, false, "STUNNED!"); }
+    if (slot === 0) dealToBoss(750 + P.stacks * 750, 165, "#2dd4bf", false);
+    if (slot === 1) { B.stunT = 2.0; dealToBoss(1000, 185, "#fbbf24", false); addFloat(B.x, groundY - 145, 0, false, "STUNNED!"); }
     if (slot === 2) { P.drT = 3.0; P.drVal = 0.35; addFloat(P.x, groundY - 95, 0, false, "IRON GUARD"); }
     if (slot === 3) { B.stunT = 2.0; P.drT = 5.0; P.drVal = 0.60; addFloat(P.x, groundY - 95, 0, false, "SAGE WRATH"); }
     if (slot > 0 && P.stacks < 3) { P.stacks++; addFloat(P.x, groundY - 115, 0, false, "STACK " + P.stacks + "/3"); }
   } else if (P.id === 6) {
     if (slot === 0) {
       if (P.empA) {
-        const dealt = dealToBoss(1250 + Math.round(0.05 * B.maxHp), 185, "#38bdf8");
+        const dealt = dealToBoss(1250 + Math.round(0.05 * B.maxHp), 185, "#38bdf8", false);
         P.qi = Math.min(5, P.qi + 1);
         P.empA = false;
-        if (dealt) { P.hp = Math.min(P.maxHp, P.hp + Math.round(dealt * 0.4)); }
+        if (dealt) healP(Math.round(dealt * 0.4));
         addFloat(P.x, groundY - 110, 0, false, "QI " + P.qi + "/5");
       } else {
-        dealToBoss(1250, 165, "#38bdf8");
+        dealToBoss(1250, 165, "#38bdf8", false);
       }
     }
     if (slot === 1) {
       P.x = Math.max(50, Math.min(W - 50, P.x + P.facing * 140));
       P.shield += 1500; P.empA = true;
-      dealToBoss(1000, 185, "#38bdf8");
+      dealToBoss(1000, 185, "#38bdf8", false);
       P.dashStreak++;
       if (P.dashStreak < 3) { P.cd1 = 0.2; } else { P.dashStreak = 0; }
     }
     if (slot === 2) {
       P.invulnT = 1.2; P.boost = 1.3;
       P.qi = Math.min(5, P.qi + 1);
-      dealToBoss(1000, 195, "#7dd3fc");
+      dealToBoss(1000, 195, "#7dd3fc", false);
       addFloat(P.x, groundY - 110, 0, false, "INVULN + QI " + P.qi + "/5");
     }
     if (slot === 3) {
       P.invulnT = 1.4;
       if (P.qi >= 5) {
-        dealToBoss(6000 + Math.round(0.20 * B.maxHp) + Math.round(0.30 * (B.maxHp - B.hp)), 280, "#fde047");
-        P.cd3 = 9;
+        dealToBoss(6000 + Math.round(0.20 * B.maxHp) + Math.round(0.30 * (B.maxHp - B.hp)), 280, "#fde047", true);
+        P.cd3 = getSkillCd(9);
         addFloat(P.x, groundY - 115, 0, true, "5-QI LOTUS NUKE!");
       } else {
-        dealToBoss(Math.max(1, P.qi) * 1500, 240, "#38bdf8");
+        dealToBoss(Math.max(1, P.qi) * 1500, 240, "#38bdf8", true);
       }
       P.qi = 0;
     }
   } else if (P.id === 7) {
     if (P.sweepReady) {
       P.sweepReady = false;
-      const sw = dealToBoss(Math.round(0.18 * B.maxHp), 260, "#f43f5e");
-      if (sw) { P.hp = Math.min(P.maxHp, P.hp + sw); addFloat(P.x, groundY - 110, 0, false, "SWEEP HEAL"); }
+      const sw = dealToBoss(Math.round(0.18 * B.maxHp), 260, "#f43f5e", false);
+      if (sw) healP(sw);
     }
     if (slot === 0) {
       const isEnch = (P.enchStacks > 0 || P.enchT > 0);
-      const dealt = dealToBoss(isEnch ? (1200 + Math.round(0.02 * B.maxHp)) : 800, 190, isEnch ? "#f43f5e" : "#fb7185");
-      if (dealt) P.hp = Math.min(P.maxHp, P.hp + Math.round(dealt * (isEnch ? 1.0 : 0.5)));
+      const dealt = dealToBoss(isEnch ? (1200 + Math.round(0.02 * B.maxHp)) : 800, 190, isEnch ? "#f43f5e" : "#fb7185", false);
+      if (dealt) healP(Math.round(dealt * (isEnch ? 1.0 : 0.5)));
       if (P.enchStacks > 0 && P.enchT > 0) P.cd3 = Math.max(0, P.cd3 - 1.5);
       if (P.enchStacks > 0) P.enchStacks--;
     }
     if (slot === 1) {
-      dealToBoss(1800 + Math.round(0.04 * B.maxHp), 215, "#f43f5e");
+      dealToBoss(1800 + Math.round(0.04 * B.maxHp), 215, "#f43f5e", false);
       P.enchStacks = 3;
       addFloat(P.x, groundY - 110, 0, false, "ENCHANT x3");
     }
     if (slot === 2) {
       P.shield += 3000;
-      P.hp = Math.min(P.maxHp, P.hp + 1000);
+      healP(1000);
       addFloat(P.x, groundY - 95, 0, false, "+3000 SHIELD");
     }
     if (slot === 3) {
       P.invulnT = 2.5;
       P.enchT = 8.0;
       P.sweepReady = true;
-      dealToBoss(3000, 250, "#e11d48");
+      dealToBoss(3000, 250, "#e11d48", true);
     }
   }
 }
@@ -596,7 +623,11 @@ function loop(ts) {
   const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0.016);
   lastTime = ts;
 
-  // 《原神》時間靜止大招特寫期間暫停戰場移動，鏡頭放大拉近對準英雄
+  if (shopOpen) {
+    requestAnimationFrame(loop);
+    return;
+  }
+
   if (ultFx && ultFx.t > 0) {
     ultFx.t -= dt;
     ctx.save();
@@ -604,12 +635,20 @@ function loop(ts) {
     ctx.translate(W * 0.5 - P.x * zoom, H * 0.55 - (groundY - 45) * zoom);
     ctx.scale(zoom, zoom);
     drawArcadeMap();
-    drawMagmaGolem(B);
+    drawBossModel(B);
     drawHeroModel(P);
     ctx.restore();
     drawUltCutIn(ultFx);
     requestAnimationFrame(loop);
     return;
+  }
+
+  if (P.hp > 0 && B.hp > 0) {
+    P.elapsed += dt;
+    if (P.elapsed >= P.nextShopT && P.items.length < 3) {
+      P.nextShopT += 15;
+      openShop();
+    }
   }
 
   let vx = moveX;
@@ -629,7 +668,7 @@ function loop(ts) {
   if (P.enchT > 0) P.enchT = Math.max(0, P.enchT - dt);
   if (P.rageT > 0) {
     P.rageT = Math.max(0, P.rageT - dt);
-    P.hp = Math.min(P.maxHp, P.hp + 600 * dt);
+    healP(600 * dt);
   }
   if (P.swingT > 0) P.swingT = Math.max(0, P.swingT - dt);
   if (B.hitFlash > 0) B.hitFlash = Math.max(0, B.hitFlash - dt);
@@ -641,12 +680,12 @@ function loop(ts) {
     if (B.state === "chase") {
       B.facing = dx >= 0 ? 1 : -1;
       if (Math.abs(dx) > 115) {
-        B.x += B.facing * 135 * dt;
+        B.x += B.facing * B.spd * dt;
       } else {
         B.cd -= dt;
         if (B.cd <= 0) {
           B.state = "windup";
-          B.timer = 1.05;
+          B.timer = B.id === 2 ? 0.85 : 1.05;
         }
       }
     } else if (B.state === "windup") {
@@ -655,18 +694,21 @@ function loop(ts) {
         B.state = "punch";
         B.timer = 0.35;
         shakeT = 0.22;
-        const inFront = (B.facing === -1 && P.x < B.x && B.x - P.x < 170) || (B.facing === 1 && P.x > B.x && P.x - B.x < 170);
+        const inFront = (B.facing === -1 && P.x < B.x && B.x - P.x < 175) || (B.facing === 1 && P.x > B.x && P.x - B.x < 175);
         if (inFront) {
           if (P.invulnT > 0 || (P.dodgeT > 0 && Math.random() < 0.7)) {
             addFloat(P.x, groundY - 95, 0, false, "DODGED!");
           } else {
-            let totalDr = (P.drT > 0 ? P.drVal : 0) + (P.id === 5 ? P.stacks * 0.15 : 0);
+            let totalDr = (P.drT > 0 ? P.drVal : 0) + (P.id === 5 ? P.stacks * 0.15 : 0) + (hasItem(2) ? 0.2 : 0);
+            let rawBossDmg = B.atk * (P.elapsed > 30 ? 1.3 : 1);
+            if (B.id < 3 && B.hp <= B.maxHp * 0.2) rawBossDmg *= 1.4;
+            if (B.id === 3 && B.hp <= B.maxHp * 0.5) rawBossDmg *= 1.2;
             if (totalDr > 1.0) {
-              const ref = Math.round(B.atk * (totalDr - 1.0));
+              const ref = Math.round(rawBossDmg * (totalDr - 1.0));
               B.hp = Math.max(0, B.hp - ref);
               addFloat(B.x, groundY - 125, ref, true);
             } else {
-              let dmg = Math.round(B.atk * Math.max(0, 1 - totalDr));
+              let dmg = Math.round(rawBossDmg * Math.max(0, 1 - totalDr));
               if (P.shield > 0) {
                 const abs = Math.min(P.shield, dmg);
                 P.shield -= abs; dmg -= abs;
@@ -681,7 +723,7 @@ function loop(ts) {
       B.timer -= dt;
       if (B.timer <= 0) {
         B.state = "chase";
-        B.cd = 1.4;
+        B.cd = B.id === 2 ? 1.1 : 1.4;
       }
     }
   }
@@ -689,17 +731,19 @@ function loop(ts) {
   ctx.save();
   if (shakeT > 0) ctx.translate(Math.random() * 10 - 5, Math.random() * 10 - 5);
   drawArcadeMap();
-  drawMagmaGolem(B);
+  drawBossModel(B);
   drawHeroModel(P);
   updateAndDrawFx(dt);
   ctx.restore();
 
+  document.getElementById("timerTxt").textContent = Math.floor(P.elapsed) + "s";
   document.getElementById("hHpTxt").textContent = Math.round(P.hp) + " / " + P.maxHp;
   document.getElementById("hBar").style.width = ((P.hp / P.maxHp) * 100) + "%";
   document.getElementById("bHpTxt").textContent = Math.round(B.hp) + " / " + B.maxHp;
   document.getElementById("bBar").style.width = ((B.hp / B.maxHp) * 100) + "%";
-  document.getElementById("hBuffTxt").textContent = P.hp <= 0 ? "DEFEAT" : (P.id === 6 ? "QI: " + P.qi + "/5" : (P.shield > 0 ? "SHIELD: " + P.shield : "ACTIVE"));
-  document.getElementById("bBuffTxt").textContent = B.hp <= 0 ? "KO!" : (B.stunT > 0 ? "💫 STUNNED!" : (B.state === "windup" ? "⚠️ FIST CHARGING!" : "MAGMA FIST"));
+  const itemNames = P.items.length ? P.items.map(id => ITEM_DATA[id].name).join("+") : "NONE";
+  document.getElementById("hBuffTxt").textContent = P.hp <= 0 ? "DEFEAT" : ("ITEMS: " + itemNames);
+  document.getElementById("bBuffTxt").textContent = B.hp <= 0 ? "KO!" : (B.stunT > 0 ? "💫 STUNNED!" : (B.state === "windup" ? "⚠️ FIST CHARGING!" : "GIANT FIST"));
 
   const slots = new Array(1, 2, 3);
   slots.forEach(i => {
@@ -713,7 +757,7 @@ function loop(ts) {
   requestAnimationFrame(loop);
 }
 
-P.id = 1;
+P.id = 1; B.id = 1;
 resetGame();
 requestAnimationFrame(loop);
 </script>
