@@ -3,88 +3,101 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Hero Arena: 2D Arcade</title>
+<title>Hero_arena S1</title>
 <style>
   * { box-sizing: border-box; user-select: none; -webkit-user-select: none; font-family: system-ui, -apple-system, sans-serif; }
-  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #070b14; color: #f8fafc; overflow: hidden; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #080b12; color: #f8fafc; overflow: hidden; }
   canvas { display: block; width: 100%; height: 100%; }
-  #ui { position: fixed; inset: 0; pointer-events: none; }
-
-  .arcade-hud { position: absolute; top: 8px; left: 10px; right: 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-  .fighter-hud { flex: 1; background: rgba(15, 23, 42, 0.82); border: 2px solid #334155; border-radius: 8px; padding: 5px 8px; }
-  .hud-top-row { display: flex; justify-content: space-between; font-size: 11px; font-weight: 900; margin-bottom: 3px; text-shadow: 0 1px 3px #000; }
-  .bar-wrap { height: 12px; background: #020617; border: 1px solid #475569; border-radius: 4px; overflow: hidden; }
-  .bar-hero { height: 100%; background: linear-gradient(90deg, #16a34a, #4ade80); transition: width 0.1s; }
-  .bar-boss { height: 100%; background: linear-gradient(90deg, #f97316, #dc2626); float: right; transition: width 0.1s; }
-  .vs-badge { font-size: 16px; font-weight: 900; color: #fbbf24; text-shadow: 0 0 10px #ea580c; text-align: center; }
-
-  .top-controls { position: absolute; top: 56px; left: 10px; right: 10px; display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; pointer-events: auto; }
-  .btn-group { display: flex; gap: 4px; flex-wrap: wrap; }
-  .r-btn { background: rgba(15, 23, 42, 0.85); color: #cbd5e1; border: 1px solid #475569; border-radius: 6px; padding: 4px 6px; font-size: 10px; font-weight: bold; cursor: pointer; }
-  .r-btn.active { background: #2563eb; color: #fff; border-color: #fbbf24; }
-  .b-btn.active { background: #b91c1c; color: #fff; border-color: #fbbf24; }
-
-  /* 15秒自動彈出時間靜止神裝商店 */
-  #shopModal { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78); display: flex; align-items: center; justify-content: center; pointer-events: auto; z-index: 20; padding: 16px; }
-  .shop-box { background: #1e293b; border: 2px solid #fbbf24; border-radius: 14px; padding: 14px; width: 100%; max-width: 440px; box-shadow: 0 0 30px rgba(251, 191, 36, 0.4); }
-  .shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-  .item-btn { background: #b45309; color: #fff; border: 1px solid #fde047; border-radius: 8px; padding: 8px; text-align: left; font-weight: bold; font-size: 12px; cursor: pointer; }
   .hidden { display: none !important; }
 
-  #joyZone { position: absolute; bottom: 20px; left: 20px; width: 120px; height: 120px; border-radius: 50%; background: rgba(15, 23, 42, 0.45); border: 2px solid rgba(56, 189, 248, 0.5); pointer-events: auto; touch-action: none; }
-  #joyKnob { position: absolute; top: 38px; left: 38px; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle, #38bdf8, #0284c7); box-shadow: 0 0 12px #38bdf8; pointer-events: none; }
+  /* 1. 獨立「選英雄 & 選首領」主機級暗金選角大廳 */
+  #selectScreen { position: fixed; inset: 0; background: radial-gradient(circle at 50% 18%, #1e1b4b 0%, #090d16 75%); display: flex; flex-direction: column; padding: 14px; overflow-y: auto; z-index: 30; }
+  .title-banner { text-align: center; margin-bottom: 10px; }
+  .title-banner h1 { margin: 0; font-size: 26px; font-weight: 900; letter-spacing: 2px; background: linear-gradient(180deg, #fef08a 0%, #f59e0b 55%, #b45309 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 2px 6px rgba(245,158,11,0.45)); }
+  .title-sub { font-size: 11px; color: #94a3b8; letter-spacing: 3px; font-weight: 700; margin-top: 2px; }
+  .sec-hdr { font-size: 12px; font-weight: 900; color: #fbbf24; letter-spacing: 1px; margin: 8px 0 6px 0; text-transform: uppercase; }
+  .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
+  .sel-card { background: linear-gradient(145deg, #1e293b, #0f172a); border: 1.5px solid #334155; border-radius: 10px; padding: 8px; cursor: pointer; transition: 0.15s; position: relative; overflow: hidden; }
+  .sel-card.active { border-color: #fbbf24; background: linear-gradient(145deg, #1e3a8a, #0f172a); box-shadow: 0 0 14px rgba(251, 191, 36, 0.45); transform: translateY(-2px); }
+  .sel-card.boss-card.active { border-color: #f43f5e; background: linear-gradient(145deg, #4c0519, #0f172a); box-shadow: 0 0 14px rgba(244, 63, 94, 0.5); }
+  .c-top { display: flex; justify-content: space-between; align-items: center; font-weight: 900; font-size: 12px; }
+  .c-role { font-size: 9.5px; padding: 1px 5px; border-radius: 4px; background: rgba(255,255,255,0.1); color: #38bdf8; }
+  .c-desc { font-size: 10px; color: #cbd5e1; margin-top: 4px; line-height: 1.3; }
+  #launchBtn { margin-top: 14px; width: 100%; padding: 14px; border: none; border-radius: 12px; font-size: 17px; font-weight: 900; letter-spacing: 2px; color: #090d16; background: linear-gradient(90deg, #fde047, #f59e0b); box-shadow: 0 4px 20px rgba(245, 158, 11, 0.5); cursor: pointer; }
 
-  .skill-wheel { position: absolute; bottom: 14px; right: 14px; width: 205px; height: 205px; pointer-events: none; }
-  .sk-btn { position: absolute; border-radius: 50%; border: 2.5px solid #cbd5e1; color: #fff; font-weight: 900; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: auto; touch-action: manipulation; box-shadow: 0 4px 14px rgba(0,0,0,0.75); line-height: 1.1; }
-  .sk-btn:active { transform: scale(0.91); }
-  .sk-btn.on-cd { filter: brightness(0.45); border-color: #475569; }
-  #btnAtk { right: 4px; bottom: 4px; width: 78px; height: 78px; background: radial-gradient(circle, #2563eb, #1e3a8a); border-color: #60a5fa; font-size: 18px; }
-  #btnS1 { right: 98px; bottom: 10px; width: 58px; height: 58px; background: radial-gradient(circle, #0284c7, #0f172a); font-size: 10.5px; }
-  #btnS2 { right: 80px; bottom: 80px; width: 58px; height: 58px; background: radial-gradient(circle, #0d9488, #0f172a); font-size: 10.5px; }
-  #btnS3 { right: 12px; bottom: 98px; width: 62px; height: 62px; background: radial-gradient(circle, #7c3aed, #3b0764); border-color: #c084fc; font-size: 10.5px; }
-  .sk-cd { font-size: 11px; color: #fde047; margin-top: 1px; }
+  /* 2. 純淨街機戰鬥 HUD 與《街頭霸王》雙向黃金血條 */
+  #battleUi { position: fixed; inset: 0; pointer-events: none; }
+  .sf-hud { position: absolute; top: 10px; left: 12px; right: 12px; display: flex; align-items: center; gap: 8px; }
+  .sf-bar-box { flex: 1; background: rgba(9, 13, 22, 0.78); border: 2px solid #eab308; border-radius: 6px; padding: 5px 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.6); }
+  .sf-row { display: flex; justify-content: space-between; font-size: 11px; font-weight: 900; margin-bottom: 3px; text-shadow: 0 1px 3px #000; }
+  .sf-track { height: 13px; background: #1c1917; border: 1px solid #78350f; border-radius: 3px; overflow: hidden; }
+  .sf-fill-h { height: 100%; background: linear-gradient(180deg, #fef08a 0%, #eab308 55%, #ca8a04 100%); transition: width 0.1s; }
+  .sf-fill-b { height: 100%; background: linear-gradient(180deg, #fda4af 0%, #e11d48 55%, #9f1239 100%); float: right; transition: width 0.1s; }
+  .sf-mid { text-align: center; min-width: 46px; }
+  .sf-ko { font-size: 17px; font-weight: 900; color: #fbbf24; text-shadow: 0 0 8px #dc2626; line-height: 1; }
+  .sf-sec { font-size: 11px; font-weight: 800; color: #e2e8f0; }
+  .menu-mini { position: absolute; top: 56px; left: 12px; pointer-events: auto; background: rgba(15,23,42,0.75); border: 1px solid #64748b; color: #e2e8f0; border-radius: 6px; padding: 4px 9px; font-size: 11px; font-weight: bold; cursor: pointer; }
+
+  /* 3. 15秒自動時間靜止神裝商店 */
+  #shopModal { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.82); display: flex; align-items: center; justify-content: center; pointer-events: auto; z-index: 25; padding: 16px; }
+  .shop-panel { background: linear-gradient(160deg, #1e293b, #0f172a); border: 2px solid #fbbf24; border-radius: 14px; padding: 14px; width: 100%; max-width: 440px; box-shadow: 0 0 30px rgba(251,191,36,0.45); }
+  .shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .item-card { background: linear-gradient(135deg, #b45309, #78350f); border: 1.5px solid #fde047; border-radius: 9px; padding: 8px; color: #fff; text-align: left; cursor: pointer; }
+
+  /* 4. 左下搖桿與右下正宗 MOBA 發光矢量圖示技能輪盤 */
+  #joyZone { position: absolute; bottom: 20px; left: 22px; width: 122px; height: 122px; border-radius: 50%; background: rgba(15, 23, 42, 0.42); border: 2px solid rgba(251, 191, 36, 0.45); pointer-events: auto; touch-action: none; }
+  #joyKnob { position: absolute; top: 38px; left: 38px; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle, #fde047, #d97706); box-shadow: 0 0 14px rgba(251,191,36,0.7); pointer-events: none; }
+
+  .skill-wheel { position: absolute; bottom: 16px; right: 16px; width: 210px; height: 210px; pointer-events: none; }
+  .sk-orb { position: absolute; border-radius: 50%; border: 2.5px solid #fde047; display: flex; align-items: center; justify-content: center; pointer-events: auto; touch-action: manipulation; box-shadow: 0 4px 16px rgba(0,0,0,0.8), inset 0 0 12px rgba(255,255,255,0.25); transition: transform 0.08s; overflow: hidden; }
+  .sk-orb:active { transform: scale(0.9); }
+  .sk-orb svg { width: 58%; height: 58%; filter: drop-shadow(0 0 4px rgba(255,255,255,0.75)); }
+  .cd-mask { position: absolute; inset: 0; background: rgba(2, 6, 23, 0.78); display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 900; color: #fde047; }
+  #orb0 { right: 4px; bottom: 4px; width: 80px; height: 80px; background: radial-gradient(circle, #2563eb, #172554); border-color: #60a5fa; }
+  #orb1 { right: 102px; bottom: 10px; width: 60px; height: 60px; background: radial-gradient(circle, #0284c7, #082f49); }
+  #orb2 { right: 82px; bottom: 84px; width: 60px; height: 60px; background: radial-gradient(circle, #0d9488, #042f2e); }
+  #orb3 { right: 12px; bottom: 102px; width: 64px; height: 64px; background: radial-gradient(circle, #9333ea, #3b0764); border-color: #e879f9; }
 </style>
 </head>
 <body>
-<canvas id="gameCanvas"></canvas>
-<div id="ui">
-  <div class="arcade-hud">
-    <div class="fighter-hud" style="border-color:#38bdf8;">
-      <div class="hud-top-row"><span id="hName">ARTHUR</span><span id="hHpTxt">20000 / 20000</span></div>
-      <div class="bar-wrap"><div id="hBar" class="bar-hero" style="width:100%"></div></div>
-      <div id="hBuffTxt" style="font-size:10px;color:#38bdf8;margin-top:2px;">ITEMS: NONE</div>
+<!-- 1. 獨立主機級「選英雄 & 選首領」開局大廳 -->
+<div id="selectScreen">
+  <div class="title-banner">
+    <h1>HERO ARENA S1</h1>
+    <div class="title-sub">ARCADE EDITION • CHOOSE YOUR FIGHTER</div>
+  </div>
+  <div class="sec-hdr">1. Select Hero (7 Fighters)</div>
+  <div id="heroSelectGrid" class="card-grid"></div>
+  <div class="sec-hdr" style="color:#fb7185;margin-top:12px;">2. Select Boss (3 Titans)</div>
+  <div id="bossSelectGrid" class="card-grid"></div>
+  <button id="launchBtn" onclick="enterBattle()">⚔️ START BATTLE</button>
+</div>
+
+<!-- 2. 純淨全螢幕街機戰鬥畫面 -->
+<canvas id="gameCanvas" class="hidden"></canvas>
+<div id="battleUi" class="hidden">
+  <div class="sf-hud">
+    <div class="sf-bar-box">
+      <div class="sf-row"><span id="hName">ARTHUR</span><span id="hHpTxt">20000/20000</span></div>
+      <div class="sf-track"><div id="hBar" class="sf-fill-h" style="width:100%"></div></div>
+      <div id="hSubTxt" style="font-size:10px;color:#fde047;margin-top:2px;">READY</div>
     </div>
-    <div class="vs-badge"><div id="timerTxt" style="font-size:11px;color:#38bdf8;">0s</div>VS</div>
-    <div class="fighter-hud" style="border-color:#ef4444;">
-      <div class="hud-top-row"><span id="bHpTxt">70000 / 70000</span><span id="bName">VOID OVERLORD</span></div>
-      <div class="bar-wrap"><div id="bBar" class="bar-boss" style="width:100%"></div></div>
-      <div id="bBuffTxt" style="font-size:10px;color:#fb923c;margin-top:2px;text-align:right;">GIANT FIST</div>
+    <div class="sf-mid"><div class="sf-ko">KO</div><div id="timerTxt" class="sf-sec">0s</div></div>
+    <div class="sf-bar-box" style="border-color:#f43f5e;">
+      <div class="sf-row"><span id="bHpTxt">70000/70000</span><span id="bName">VOID OVERLORD</span></div>
+      <div class="sf-track"><div id="bBar" class="sf-fill-b" style="width:100%"></div></div>
+      <div id="bSubTxt" style="font-size:10px;color:#fda4af;margin-top:2px;text-align:right;">GIANT FIST</div>
     </div>
   </div>
 
-  <div class="top-controls">
-    <div class="btn-group" id="rosterBar">
-      <button class="r-btn active" onclick="selectHero(1, this)">#1 Arthur</button>
-      <button class="r-btn" onclick="selectHero(2, this)">#2 Shadow</button>
-      <button class="r-btn" onclick="selectHero(3, this)">#3 Titan</button>
-      <button class="r-btn" onclick="selectHero(4, this)">#4 Valkyrie</button>
-      <button class="r-btn" onclick="selectHero(5, this)">#5 Sage</button>
-      <button class="r-btn" onclick="selectHero(6, this)">#6 Sword</button>
-      <button class="r-btn" onclick="selectHero(7, this)">#7 Warlord</button>
-    </div>
-    <div class="btn-group" id="bossBar">
-      <button class="r-btn b-btn active" onclick="selectBoss(1, this)">👾 Overlord</button>
-      <button class="r-btn b-btn" onclick="selectBoss(2, this)">🦖 Tyrant</button>
-      <button class="r-btn b-btn" onclick="selectBoss(3, this)">🐲 Dragon</button>
-      <button class="r-btn" style="background:#16a34a;color:#fff;" onclick="resetGame()">🔄</button>
-    </div>
-  </div>
+  <button class="menu-mini" onclick="returnLobby()">☰ Select Hero</button>
 
+  <!-- 15秒自動時間靜止神裝商店 -->
   <div id="shopModal" class="hidden">
-    <div class="shop-box">
+    <div class="shop-panel">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <strong style="color:#fbbf24;font-size:15px;">🛒 15s Armory Shop (Time Paused)</strong>
-        <button class="r-btn" onclick="closeShop()">Skip ✖</button>
+        <button class="menu-mini" style="position:static;" onclick="closeShop()">Skip ✖</button>
       </div>
       <div id="shopGrid" class="shop-grid"></div>
     </div>
@@ -92,23 +105,87 @@
 
   <div id="joyZone"><div id="joyKnob"></div></div>
 
+  <!-- 正宗發光矢量圖示技能輪盤 -->
   <div class="skill-wheel">
-    <button id="btnAtk" class="sk-btn" onclick="useSkill(0)">ATK</button>
-    <button id="btnS1" class="sk-btn" onclick="useSkill(1)"><span id="s1Lbl">DMG</span><span id="s1Cd" class="sk-cd"></span></button>
-    <button id="btnS2" class="sk-btn" onclick="useSkill(2)"><span id="s2Lbl">SHIELD</span><span id="s2Cd" class="sk-cd"></span></button>
-    <button id="btnS3" class="sk-btn" onclick="useSkill(3)"><span id="s3Lbl">BURST</span><span id="s3Cd" class="sk-cd"></span></button>
+    <button id="orb0" class="sk-orb" onclick="useSkill(0)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/></svg>
+    </button>
+    <button id="orb1" class="sk-orb" onclick="useSkill(1)">
+      <svg id="svg1" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+      <div id="cd1" class="cd-mask hidden"></div>
+    </button>
+    <button id="orb2" class="sk-orb" onclick="useSkill(2)">
+      <svg id="svg2" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <div id="cd2" class="cd-mask hidden"></div>
+    </button>
+    <button id="orb3" class="sk-orb" onclick="useSkill(3)">
+      <svg id="svg3" viewBox="0 0 24 24" fill="none" stroke="#f0abfc" stroke-width="2.2" stroke-linecap="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+      <div id="cd3" class="cd-mask hidden"></div>
+    </button>
   </div>
 </div>
+
 <script>
+const HERO_DATA = {
+  1: { name: "ARTHUR", role: "Warrior", hp: 20000, spd: 280, desc: "Golden Paladin • Execute & Shield", cd1: 6, cd2: 8, cd3: 18, ultName: "SACRED JUDGMENT", ultColor: "#fbbf24" },
+  2: { name: "SHADOW", role: "Assassin", hp: 12000, spd: 370, desc: "Phantom Blade • Dash & Stealth", cd1: 6, cd2: 10, cd3: 18, ultName: "DEATH STRIKE", ultColor: "#c084fc" },
+  3: { name: "TITAN", role: "Tank", hp: 28000, spd: 245, desc: "Twin-Axe Berserker • Mega Regen", cd1: 4, cd2: 4, cd3: 18, ultName: "BERSERK BLOOD", ultColor: "#f97316" },
+  4: { name: "VALKYRIE", role: "Marksman", hp: 10000, spd: 335, desc: "Heavy Twin-Cannon • Invuln Roll", cd1: 6, cd2: 6, cd3: 18, ultName: "MEGA CANNON", ultColor: "#fde047" },
+  5: { name: "SAGE", role: "Warrior", hp: 15000, spd: 285, desc: "Golden Ruler • Stun & >100% Reflect", cd1: 8, cd2: 6, cd3: 15, ultName: "SAGE WRATH", ultColor: "#2dd4bf" },
+  6: { name: "SWORD SAINT", role: "Assassin", hp: 11000, spd: 355, desc: "Azure Lotus Blade • 5-Qi Nuke", cd1: 6, cd2: 6, cd3: 18, ultName: "LOTUS BLADE", ultColor: "#38bdf8" },
+  7: { name: "WARLORD", role: "Warrior", hp: 17000, spd: 295, desc: "Crimson Halberd • 18% Demon Sweep", cd1: 10, cd2: 6, cd3: 24, ultName: "DEMON DESCENT", ultColor: "#f43f5e" }
+};
+
+const BOSS_DATA = {
+  1: { name: "VOID OVERLORD", hp: 70000, atk: 1100, spd: 140, desc: "Amethyst Titan • Heavy Fist Smash" },
+  2: { name: "ABYSS TYRANT", hp: 40000, atk: 1900, spd: 185, desc: "Magma Golem • Rapid Lava Punch" },
+  3: { name: "STORM DRAGON", hp: 120000, atk: 2600, spd: 160, desc: "Thunder Colossus • Storm Wing Slam" }
+};
+
+const ITEM_DATA = {
+  1: { name: "Swift Boots", desc: "All Skill CD -20%" },
+  2: { name: "Omen Armor", desc: "Boss Damage -20%" },
+  3: { name: "Infinity Edge", desc: "+40% Crit Rate (Big Gold Crit)" },
+  4: { name: "Executioner", desc: "Ultimate 1.5x when Boss < 30% HP" },
+  5: { name: "Phoenix Crest", desc: "All Healing +50%" }
+};
+
+let pickedHero = 6, pickedBoss = 1;
+
+function buildLobby() {
+  const hg = document.getElementById("heroSelectGrid");
+  hg.innerHTML = "";
+  Object.keys(HERO_DATA).forEach(k => {
+    const id = Number(k), h = HERO_DATA[id];
+    const div = document.createElement("div");
+    div.className = "sel-card" + (id === pickedHero ? " active" : "");
+    div.innerHTML = "<div class='c-top'><span>#" + id + " " + h.name + "</span><span class='c-role'>" + h.role + "</span></div><div class='c-desc'>HP: " + h.hp + "<br>" + h.desc + "</div>";
+    div.onclick = () => { pickedHero = id; buildLobby(); };
+    hg.appendChild(div);
+  });
+
+  const bg = document.getElementById("bossSelectGrid");
+  bg.innerHTML = "";
+  Object.keys(BOSS_DATA).forEach(k => {
+    const id = Number(k), b = BOSS_DATA[id];
+    const div = document.createElement("div");
+    div.className = "sel-card boss-card" + (id === pickedBoss ? " active" : "");
+    div.innerHTML = "<div class='c-top'><span>#" + id + " " + b.name + "</span><span class='c-role' style='color:#fda4af;'>BOSS</span></div><div class='c-desc'>HP: " + b.hp + " | ATK: " + b.atk + "<br>" + b.desc + "</div>";
+    div.onclick = () => { pickedBoss = id; buildLobby(); };
+    bg.appendChild(div);
+  });
+}
+buildLobby();
 const cv = document.getElementById("gameCanvas");
 const ctx = cv.getContext("2d");
-let W = 0, H = 0, roadTop = 0, groundY = 0;
+const WORLD_W = 2200;
+let W = 0, H = 0, roadTop = 0, groundY = 0, camX = 0;
 
 function resize() {
   W = cv.width = window.innerWidth;
   H = cv.height = window.innerHeight;
-  roadTop = Math.round(H * 0.66);
-  groundY = Math.round(H * 0.80);
+  roadTop = Math.round(H * 0.65);
+  groundY = Math.round(H * 0.81);
 }
 window.addEventListener("resize", resize);
 resize();
@@ -152,59 +229,133 @@ const keys = {};
 window.addEventListener("keydown", e => { keys[e.key.toLowerCase()] = true; });
 window.addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
 
-function drawPine(x, y, s) {
+// 繪製《街頭霸王》風格搖曳沙漠棕櫚樹與神殿石柱
+function drawDesertTree(wx, y, scale, time) {
+  const sx = wx - camX;
+  if (sx < -120 || sx > W + 120) return;
+  const sway = Math.sin(time * 2.2 + wx * 0.01) * 5;
   ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(s, s);
-  ctx.fillStyle = "#3e2723";
-  ctx.fillRect(-5, -26, 10, 26);
-  const tiers = new Array(
-    { y: -24, w: 34, h: 30, c: "#14532d" },
-    { y: -45, w: 26, h: 26, c: "#166534" },
-    { y: -64, w: 18, h: 22, c: "#15803d" }
-  );
-  tiers.forEach(t => {
-    ctx.fillStyle = t.c;
+  ctx.translate(sx, y);
+  ctx.scale(scale, scale);
+
+  // 樹幹紋理
+  ctx.strokeStyle = "#78350f";
+  ctx.lineWidth = 11;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(8 + sway * 0.4, -45, sway, -92);
+  ctx.stroke();
+
+  // 棕櫚樹冠葉片
+  ctx.translate(sway, -92);
+  const angles = new Array(-2.5, -1.9, -1.2, -0.4, 0.3, 1.0);
+  angles.forEach(a => {
+    ctx.save();
+    ctx.rotate(a);
+    ctx.fillStyle = "#15803d";
     ctx.beginPath();
-    ctx.moveTo(0, t.y - t.h); ctx.lineTo(-t.w, t.y); ctx.lineTo(t.w, t.y);
-    ctx.closePath(); ctx.fill();
+    ctx.ellipse(26, 0, 28, 7, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#22c55e";
+    ctx.beginPath();
+    ctx.ellipse(24, -2, 22, 3.5, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   });
   ctx.restore();
 }
 
-function drawArcadeMap() {
+function drawRuinPillar(wx, y, h) {
+  const sx = wx - camX;
+  if (sx < -80 || sx > W + 80) return;
+  ctx.save();
+  ctx.translate(sx, y);
+  ctx.fillStyle = "#92400e";
+  ctx.fillRect(-18, -h, 36, h);
+  ctx.fillStyle = "#b45309";
+  ctx.fillRect(-24, -h - 10, 48, 12);
+  ctx.fillRect(-24, -10, 48, 10);
+  ctx.strokeStyle = "#fde047";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(-10, -h + 14, 20, h - 30);
+  ctx.restore();
+}
+
+function drawDesertStage(time) {
+  // 1. 落日沙漠晚霞漸層天空
   const sky = ctx.createLinearGradient(0, 0, 0, roadTop);
-  sky.addColorStop(0, "#090d16");
-  sky.addColorStop(0.55, "#172554");
-  sky.addColorStop(1, "#1e293b");
+  sky.addColorStop(0, "#1e1b4b");
+  sky.addColorStop(0.42, "#7c2d12");
+  sky.addColorStop(0.82, "#ea580c");
+  sky.addColorStop(1, "#fde047");
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, roadTop);
 
-  ctx.fillStyle = "#0f172a";
+  // 遠方巨大落日
+  const sunX = W * 0.5 - (camX * 0.08);
+  ctx.fillStyle = "rgba(254, 240, 138, 0.85)";
   ctx.beginPath();
-  ctx.moveTo(0, roadTop); ctx.lineTo(0, roadTop - 90);
-  ctx.lineTo(W * 0.22, roadTop - 175); ctx.lineTo(W * 0.48, roadTop - 105);
-  ctx.lineTo(W * 0.76, roadTop - 190); ctx.lineTo(W, roadTop - 110); ctx.lineTo(W, roadTop);
+  ctx.arc(sunX, roadTop - 125, 58, 0, Math.PI * 2);
   ctx.fill();
 
-  const trees = new Array(0.07, 0.16, 0.27, 0.73, 0.84, 0.93);
-  trees.forEach((rx, i) => drawPine(W * rx, roadTop + 4, i % 2 === 0 ? 1.15 : 0.9));
+  // 2. 遠景視差沙丘山脈
+  ctx.fillStyle = "#9a3412";
+  ctx.beginPath();
+  ctx.moveTo(0, roadTop);
+  for (let x = 0; x <= W + 100; x += 80) {
+    const wx = x + camX * 0.25;
+    const h = 65 + Math.sin(wx * 0.004) * 42 + Math.cos(wx * 0.009) * 22;
+    ctx.lineTo(x, roadTop - h);
+  }
+  ctx.lineTo(W, roadTop);
+  ctx.fill();
 
-  ctx.fillStyle = "#14532d"; ctx.fillRect(0, roadTop, W, H - roadTop);
-  ctx.fillStyle = "#16a34a"; ctx.fillRect(0, roadTop, W, 6);
+  // 3. 中景神殿石柱與成排沙漠綠洲樹木（隨橫向卷軸移動）
+  const pillars = new Array(180, 560, 980, 1420, 1880);
+  pillars.forEach((px, i) => drawRuinPillar(px, roadTop + 4, i % 2 === 0 ? 115 : 85));
 
-  const roadGrad = ctx.createLinearGradient(0, roadTop + 14, 0, H - 18);
-  roadGrad.addColorStop(0, "#334155"); roadGrad.addColorStop(1, "#1e293b");
-  ctx.fillStyle = roadGrad;
+  const desertTrees = new Array(110, 260, 430, 680, 840, 1120, 1290, 1550, 1740, 2020);
+  desertTrees.forEach((tx, i) => drawDesertTree(tx, roadTop + 6, i % 2 === 0 ? 1.25 : 0.95, time));
+
+  // 4. 寬闊沙漠綠洲草邊與立體神殿石磚大道
+  const sandGrad = ctx.createLinearGradient(0, roadTop, 0, H);
+  sandGrad.addColorStop(0, "#d97706");
+  sandGrad.addColorStop(0.25, "#b45309");
+  sandGrad.addColorStop(1, "#78350f");
+  ctx.fillStyle = sandGrad;
+  ctx.fillRect(0, roadTop, W, H - roadTop);
+
+  // 綠洲草帶邊緣
+  ctx.fillStyle = "#15803d";
+  ctx.fillRect(0, roadTop, W, 8);
+
+  // 立體石磚格鬥大道
+  const stoneGrad = ctx.createLinearGradient(0, roadTop + 14, 0, H - 18);
+  stoneGrad.addColorStop(0, "#44403c");
+  stoneGrad.addColorStop(1, "#292524");
+  ctx.fillStyle = stoneGrad;
   ctx.fillRect(0, roadTop + 14, W, H - roadTop - 28);
+
+  // 隨攝影機滾動的地磚透視縫隙
+  ctx.strokeStyle = "rgba(253, 224, 71, 0.16)";
+  ctx.lineWidth = 2;
+  const startTile = Math.floor(camX / 110) * 110;
+  for (let wx = startTile; wx < camX + W + 110; wx += 110) {
+    const sx = wx - camX;
+    ctx.beginPath();
+    ctx.moveTo(sx, roadTop + 14);
+    ctx.lineTo(sx - 30, H - 14);
+    ctx.stroke();
+  }
 }
 
 const floats = new Array();
 const slashes = new Array();
 
-function addFloat(x, y, dmg, isCrit, label) {
+function addFloat(wx, y, dmg, isCrit, label) {
   floats.push({
-    x: x + (Math.random() * 24 - 12), y: y,
+    wx: wx + (Math.random() * 24 - 12), y: y,
     text: label ? label : (isCrit ? ("CRIT " + dmg + "!") : String(dmg)),
     isCrit: isCrit,
     color: label ? "#4ade80" : (isCrit ? "#fbbf24" : "#ffffff"),
@@ -212,207 +363,287 @@ function addFloat(x, y, dmg, isCrit, label) {
   });
 }
 
-function drawUltCutIn(ultFx) {
+// 真正《原神》級別元素爆發：斜切動態立繪分鏡 + 放射光線 + 全屏粒子爆發
+function drawGenshinUlt(ultFx, p) {
   if (!ultFx || ultFx.t <= 0) return;
+  const prog = 1 - (ultFx.t / 0.75);
   ctx.save();
-  ctx.fillStyle = "rgba(2, 6, 23, 0.62)";
+  ctx.fillStyle = "rgba(3, 7, 18, 0.78)";
   ctx.fillRect(0, 0, W, H);
-  const cx = W * 0.5, cy = H * 0.5;
-  ctx.strokeStyle = ultFx.color; ctx.lineWidth = 3;
-  for (let i = 0; i < 18; i++) {
-    const ang = (i / 18) * Math.PI * 2 + ultFx.t * 2;
+
+  // 對角斜切元素能量裂空光帶
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(0, H * 0.22);
+  ctx.lineTo(W, H * 0.08);
+  ctx.lineTo(W, H * 0.78);
+  ctx.lineTo(0, H * 0.92);
+  ctx.closePath();
+  ctx.fillStyle = ultFx.color;
+  ctx.globalAlpha = 0.25;
+  ctx.fill();
+  ctx.globalAlpha = 0.95;
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "#ffffff";
+  ctx.stroke();
+  ctx.restore();
+
+  // 高速放射狀星芒線條
+  const cx = W * 0.45, cy = H * 0.48;
+  ctx.strokeStyle = ultFx.color;
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 24; i++) {
+    const ang = (i / 24) * Math.PI * 2 + prog * 3;
     ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(ang) * 90, cy + Math.sin(ang) * 90);
+    ctx.moveTo(cx + Math.cos(ang) * 70, cy + Math.sin(ang) * 70);
     ctx.lineTo(cx + Math.cos(ang) * W, cy + Math.sin(ang) * W);
     ctx.stroke();
   }
-  ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
-  ctx.fillRect(0, H * 0.72, W, 48);
-  ctx.strokeStyle = ultFx.color; ctx.lineWidth = 3;
-  ctx.strokeRect(-4, H * 0.72, W + 8, 48);
-  ctx.font = "italic 900 26px system-ui, sans-serif";
-  ctx.fillStyle = "#ffffff"; ctx.textAlign = "center";
-  ctx.fillText("⚡ " + ultFx.title + " ⚡", W * 0.5, H * 0.72 + 33);
+
+  // 《原神》角色半身特寫動態立繪滑入（放大 2.4x 英雄模型 + 元素瞳孔星芒）
+  const slideX = W * 0.38 - (1 - Math.min(1, prog * 3)) * 180;
+  ctx.save();
+  ctx.translate(slideX, H * 0.86);
+  ctx.scale(2.5, 2.5);
+  drawHeroArt(p, 0, 0, true);
+  ctx.restore();
+
+  // 十字元素星芒閃光
+  ctx.fillStyle = "#ffffff";
+  const starX = slideX + 20, starY = H * 0.36;
+  ctx.beginPath();
+  ctx.moveTo(starX, starY - 38); ctx.lineTo(starX + 8, starY - 8);
+  ctx.lineTo(starX + 55, starY); ctx.lineTo(starX + 8, starY + 8);
+  ctx.lineTo(starX, starY + 38); ctx.lineTo(starX - 8, starY + 8);
+  ctx.lineTo(starX - 55, starY); ctx.lineTo(starX - 8, starY - 8);
+  ctx.closePath();
+  ctx.fill();
+
+  // 奧義技能名稱橫幅
+  ctx.fillStyle = "rgba(9, 13, 22, 0.92)";
+  ctx.fillRect(0, H * 0.74, W, 52);
+  ctx.strokeStyle = ultFx.color;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(-4, H * 0.74, W + 8, 52);
+  ctx.font = "italic 900 28px system-ui, sans-serif";
+  ctx.fillStyle = "#fef08a";
+  ctx.textAlign = "right";
+  ctx.fillText(ultFx.title + " !!", W - 28, H * 0.74 + 36);
   ctx.restore();
 }
-
 function updateAndDrawFx(dt) {
   for (let i = slashes.length - 1; i >= 0; i--) {
     const s = slashes[i];
-    s.life -= dt * 3.2;
+    s.life -= dt * 3.0;
     if (s.life <= 0) { slashes.splice(i, 1); continue; }
-    ctx.save(); ctx.globalAlpha = s.life; ctx.strokeStyle = s.color; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, -0.75, 0.75); ctx.stroke(); ctx.restore();
+    const sx = s.wx - camX;
+    ctx.save();
+    ctx.globalAlpha = s.life;
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = s.w || 7;
+    ctx.beginPath();
+    ctx.arc(sx, s.y, s.r, -0.85, 0.85);
+    ctx.stroke();
+    ctx.restore();
   }
+
   for (let i = floats.length - 1; i >= 0; i--) {
     const f = floats[i];
-    f.y -= 55 * dt; f.life -= dt * 1.15;
+    f.y -= 58 * dt;
+    f.life -= dt * 1.1;
     if (f.life <= 0) { floats.splice(i, 1); continue; }
-    ctx.save(); ctx.globalAlpha = Math.max(0, f.life);
-    ctx.font = f.isCrit ? "900 28px system-ui, sans-serif" : "800 18px system-ui, sans-serif";
-    ctx.textAlign = "center"; ctx.lineWidth = f.isCrit ? 5 : 3; ctx.strokeStyle = "#000000";
-    ctx.strokeText(f.text, f.x, f.y); ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y); ctx.restore();
+    const sx = f.wx - camX;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, f.life);
+    ctx.font = f.isCrit ? "900 30px system-ui, sans-serif" : "800 18px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.lineWidth = f.isCrit ? 5 : 3;
+    ctx.strokeStyle = "#000000";
+    ctx.strokeText(f.text, sx, f.y);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, sx, f.y);
+    ctx.restore();
   }
 }
 
-// 三大首領專屬 2D 巨拳巨像建模（#1 暗紫虛空主宰 / #2 赤紅深淵暴君 / #3 青藍風暴龍王）
-function drawBossModel(b) {
-  const pal = b.id === 1 ? { body: "#3b0764", edge: "#a855f7", core: "#e879f9", fist: "#7e22ce" }
-            : b.id === 2 ? { body: "#7f1d1d", edge: "#f97316", core: "#fbbf24", fist: "#ea580c" }
-            : { body: "#0c4a6e", edge: "#38bdf8", core: "#bae6fd", fist: "#0284c7" };
+// 三大首領高精細《街頭霸王》體型巨像建模
+function drawBossArt(b) {
+  const sx = b.x - camX;
+  const pal = b.id === 1 ? { body1: "#581c87", body2: "#2e1065", edge: "#c084fc", core: "#f0abfc", fist: "#7e22ce" }
+            : b.id === 2 ? { body1: "#b91c1c", body2: "#450a0a", edge: "#fb923c", core: "#fef08a", fist: "#ea580c" }
+            : { body1: "#0369a1", body2: "#082f49", edge: "#38bdf8", core: "#e0f2fe", fist: "#0284c7" };
 
   ctx.save();
-  ctx.translate(b.x, groundY);
-  if (b.id === 3) ctx.scale(1.15, 1.15);
+  ctx.translate(sx, groundY);
+  const sc = b.id === 3 ? 1.38 : 1.25;
+  ctx.scale(sc, sc);
 
   if (b.state === "windup") {
-    const warnW = 165;
+    const warnW = 160;
     const wx = b.facing === -1 ? -warnW - 10 : 10;
-    ctx.fillStyle = "rgba(239, 68, 68, 0.28)"; ctx.fillRect(wx, -18, warnW, 24);
-    ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 2; ctx.strokeRect(wx, -18, warnW, 24);
+    ctx.fillStyle = "rgba(239, 68, 68, 0.32)";
+    ctx.fillRect(wx, -18, warnW, 24);
+    ctx.strokeStyle = "#ef4444";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(wx, -18, warnW, 24);
   }
 
-  ctx.fillStyle = "rgba(0,0,0,0.45)";
-  ctx.beginPath(); ctx.ellipse(0, 6, 56, 12, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(0,0,0,0.48)";
+  ctx.beginPath(); ctx.ellipse(0, 6, 58, 13, 0, 0, Math.PI * 2); ctx.fill();
 
   ctx.scale(b.facing, 1);
   if (b.hitFlash > 0) ctx.filter = "brightness(2.2)";
 
-  // 風暴龍王專屬雷電光翼
   if (b.id === 3) {
     ctx.fillStyle = "rgba(56, 189, 248, 0.45)";
-    ctx.beginPath(); ctx.moveTo(-20, -110); ctx.lineTo(-85, -165); ctx.lineTo(-40, -75); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-18, -112); ctx.lineTo(-95, -172); ctx.lineTo(-42, -72); ctx.fill();
   }
 
-  ctx.fillStyle = "#1e1b4b";
-  ctx.fillRect(-34, -42, 22, 42); ctx.fillRect(12, -42, 22, 42);
+  // 重甲雙腿與金邊護膝
+  ctx.fillStyle = pal.body2;
+  ctx.beginPath(); ctx.roundRect(-36, -46, 24, 46, 6); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(12, -46, 24, 46, 6); ctx.fill();
 
-  ctx.fillStyle = pal.body;
-  ctx.beginPath(); ctx.roundRect(-52, -138, 104, 102, 18); ctx.fill();
+  // 漸層巨型胸甲與尖刺肩甲
+  const bGrad = ctx.createLinearGradient(0, -145, 0, -35);
+  bGrad.addColorStop(0, pal.body1); bGrad.addColorStop(1, pal.body2);
+  ctx.fillStyle = bGrad;
+  ctx.beginPath(); ctx.roundRect(-54, -142, 108, 104, 20); ctx.fill();
   ctx.strokeStyle = pal.edge; ctx.lineWidth = 3; ctx.stroke();
 
+  // 肩甲裝甲板
+  ctx.fillStyle = pal.edge;
+  ctx.beginPath(); ctx.moveTo(-58, -125); ctx.lineTo(-32, -152); ctx.lineTo(-15, -125); ctx.fill();
+
+  // 胸口能量晶核
   ctx.fillStyle = pal.core;
-  ctx.beginPath(); ctx.moveTo(0, -112); ctx.lineTo(18, -92); ctx.lineTo(0, -72); ctx.lineTo(-18, -92); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0, -114); ctx.lineTo(20, -92); ctx.lineTo(0, -70); ctx.lineTo(-20, -92); ctx.closePath(); ctx.fill();
 
-  ctx.fillStyle = "#fef08a"; ctx.fillRect(16, -126, 12, 6);
+  // 頭盔與發光雙眼
+  ctx.fillStyle = pal.body2;
+  ctx.beginPath(); ctx.roundRect(-22, -166, 44, 28, 8); ctx.fill();
+  ctx.fillStyle = "#fef08a";
+  ctx.fillRect(6, -156, 14, 6);
 
-  let fistX = 48, fistY = -74, fistR = 28;
-  if (b.state === "windup") { fistX = -25; fistY = -148; fistR = 34; }
-  else if (b.state === "punch") { fistX = 118; fistY = -42; fistR = 38; }
+  // 巨型元素戰拳
+  let fistX = 52, fistY = -74, fistR = 30;
+  if (b.state === "windup") { fistX = -26; fistY = -158; fistR = 36; }
+  else if (b.state === "punch") { fistX = 124; fistY = -42; fistR = 40; }
 
-  ctx.strokeStyle = pal.edge; ctx.lineWidth = 18;
-  ctx.beginPath(); ctx.moveTo(22, -104); ctx.lineTo(fistX, fistY); ctx.stroke();
+  ctx.strokeStyle = pal.edge; ctx.lineWidth = 20; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(22, -108); ctx.lineTo(fistX, fistY); ctx.stroke();
 
-  ctx.fillStyle = b.state === "windup" ? "#ef4444" : pal.fist;
+  const fGrad = ctx.createRadialGradient(fistX - 8, fistY - 8, 4, fistX, fistY, fistR);
+  fGrad.addColorStop(0, "#fef08a");
+  fGrad.addColorStop(0.5, b.state === "windup" ? "#ef4444" : pal.fist);
+  fGrad.addColorStop(1, pal.body2);
+  ctx.fillStyle = fGrad;
   ctx.beginPath(); ctx.arc(fistX, fistY, fistR, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = "#fde047"; ctx.lineWidth = 3; ctx.stroke();
 
   ctx.restore();
 }
-function drawHeroModel(p) {
+
+// 全 7 大英雄高精細《街頭霸王》黃金比例立體建模（含飄動披風與金屬武器高光）
+function drawHeroArt(p, overrideX, overrideY, isCutIn) {
+  const sx = isCutIn ? overrideX : (p.x - camX);
+  const sy = isCutIn ? overrideY : groundY;
+  const wave = Math.sin(performance.now() * 0.008) * 6;
+
   ctx.save();
-  ctx.translate(p.x, groundY);
+  ctx.translate(sx, sy);
+  if (!isCutIn) ctx.scale(1.22, 1.22);
 
-  ctx.fillStyle = "rgba(0,0,0,0.45)";
-  ctx.beginPath(); ctx.ellipse(0, 4, 28, 8, 0, 0, Math.PI * 2); ctx.fill();
+  if (!isCutIn) {
+    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.beginPath(); ctx.ellipse(0, 4, 28, 8, 0, 0, Math.PI * 2); ctx.fill();
 
-  if (p.invulnT > 0) {
-    ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(0, -45, 46, 0, Math.PI * 2); ctx.stroke();
-  } else if (p.shield > 0) {
-    ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(0, -45, 44, 0, Math.PI * 2); ctx.stroke();
+    if (p.invulnT > 0) {
+      ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, -48, 48, 0, Math.PI * 2); ctx.stroke();
+    } else if (p.shield > 0) {
+      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, -48, 46, 0, Math.PI * 2); ctx.stroke();
+    }
   }
 
   ctx.scale(p.facing, 1);
-  if (p.dodgeT > 0) ctx.globalAlpha = 0.45;
+  if (!isCutIn && p.dodgeT > 0) ctx.globalAlpha = 0.45;
 
-  ctx.fillStyle = "#1e293b";
-  ctx.fillRect(-12, -26, 9, 26); ctx.fillRect(3, -26, 9, 26);
+  // 英雄配色方案
+  const theme = p.id === 1 ? { cape: "#dc2626", armor1: "#3b82f6", armor2: "#1d4ed8", trim: "#fbbf24", wpn: "#fef08a" }
+              : p.id === 2 ? { cape: "#581c87", armor1: "#312e81", armor2: "#1e1b4b", trim: "#c084fc", wpn: "#e879f9" }
+              : p.id === 3 ? { cape: "#7c2d12", armor1: "#ea580c", armor2: "#9a3412", trim: "#fed7aa", wpn: "#e2e8f0" }
+              : p.id === 4 ? { cape: "#be123c", armor1: "#f43f5e", armor2: "#881337", trim: "#fde047", wpn: "#38bdf8" }
+              : p.id === 5 ? { cape: "#0d9488", armor1: "#14b8a6", armor2: "#115e59", trim: "#fef08a", wpn: "#fbbf24" }
+              : p.id === 6 ? { cape: "#0284c7", armor1: "#f8fafc", armor2: "#cbd5e1", trim: "#38bdf8", wpn: "#7dd3fc" }
+              : { cape: "#991b1b", armor1: "#27272a", armor2: "#09090b", trim: "#f43f5e", wpn: "#ef4444" };
 
-  if (p.id === 1) {
-    ctx.fillStyle = "#2563eb"; ctx.fillRect(-16, -64, 32, 38);
-    ctx.fillStyle = "#fbbf24"; ctx.fillRect(-10, -84, 20, 20);
-    ctx.fillStyle = "#e2e8f0"; ctx.fillRect(16, p.swingT > 0 ? -48 : -86, p.swingT > 0 ? 48 : 8, p.swingT > 0 ? 10 : 52);
-  } else if (p.id === 2) {
-    ctx.fillStyle = "#3b0764";
-    ctx.beginPath(); ctx.moveTo(-16, -26); ctx.lineTo(0, -68); ctx.lineTo(16, -26); ctx.fill();
-    ctx.fillStyle = "#581c87";
-    ctx.beginPath(); ctx.arc(0, -76, 11, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#c084fc";
-    ctx.fillRect(12, -52, 28, 5); ctx.fillRect(-18, -44, 24, 5);
-  } else if (p.id === 3) {
-    ctx.fillStyle = p.rageT > 0 ? "#dc2626" : "#9a3412";
-    ctx.fillRect(-20, -68, 40, 42);
-    ctx.fillStyle = "#fed7aa";
-    ctx.beginPath(); ctx.arc(0, -78, 12, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#94a3b8"; ctx.fillRect(18, -74, 6, 44);
-    ctx.fillStyle = "#e2e8f0";
-    ctx.beginPath(); ctx.arc(24, -66, 14, -1.2, 1.2); ctx.fill();
-  } else if (p.id === 4) {
-    ctx.fillStyle = "#e11d48"; ctx.fillRect(-13, -62, 26, 36);
-    ctx.fillStyle = "#fde047";
-    ctx.beginPath(); ctx.arc(0, -74, 10, 0, Math.PI * 2); ctx.fill();
-    ctx.fillRect(-18, -78, 8, 22);
-    ctx.fillStyle = "#475569"; ctx.fillRect(10, -54, 34, 12);
-    ctx.fillStyle = "#fbbf24"; ctx.fillRect(38, -56, 8, 16);
-  } else if (p.id === 5) {
-    ctx.fillStyle = "#0f766e"; ctx.fillRect(-15, -66, 30, 40);
-    ctx.fillStyle = "#fef3c7";
-    ctx.beginPath(); ctx.arc(0, -76, 11, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#fbbf24";
-    ctx.fillRect(14, p.swingT > 0 ? -50 : -82, p.swingT > 0 ? 44 : 7, p.swingT > 0 ? 8 : 48);
-    ctx.beginPath(); ctx.arc(-20, -86, 6, 0, Math.PI * 2); ctx.fill();
-  } else if (p.id === 6) {
-    ctx.fillStyle = "#f8fafc"; ctx.fillRect(-13, -64, 26, 38);
-    ctx.fillStyle = "#0284c7"; ctx.fillRect(-13, -46, 26, 6);
-    ctx.fillStyle = "#fde68a";
-    ctx.beginPath(); ctx.arc(0, -75, 10, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#38bdf8";
-    ctx.fillRect(14, p.swingT > 0 ? -50 : -88, p.swingT > 0 ? 52 : 5, p.swingT > 0 ? 6 : 56);
-  } else if (p.id === 7) {
-    ctx.fillStyle = "#18181b"; ctx.fillRect(-18, -68, 36, 42);
-    ctx.strokeStyle = "#f43f5e"; ctx.lineWidth = 2; ctx.strokeRect(-18, -68, 36, 42);
-    ctx.fillStyle = "#fbbf24";
-    ctx.beginPath(); ctx.arc(0, -78, 11, 0, Math.PI * 2); ctx.fill();
+  // 飄動戰袍披風
+  ctx.fillStyle = theme.cape;
+  ctx.beginPath();
+  ctx.moveTo(-10, -68);
+  ctx.quadraticCurveTo(-34, -46 + wave, -42, -16 + wave);
+  ctx.lineTo(-14, -22);
+  ctx.closePath();
+  ctx.fill();
+
+  // 修長雙腿與戰靴
+  ctx.fillStyle = "#0f172a";
+  ctx.beginPath(); ctx.roundRect(-13, -30, 10, 30, 4); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(4, -30, 10, 30, 4); ctx.fill();
+  ctx.fillStyle = theme.trim;
+  ctx.fillRect(-13, -10, 10, 4); ctx.fillRect(4, -10, 10, 4);
+
+  // 流線型漸層胸甲
+  const aGrad = ctx.createLinearGradient(0, -72, 0, -28);
+  aGrad.addColorStop(0, theme.armor1); aGrad.addColorStop(1, theme.armor2);
+  ctx.fillStyle = aGrad;
+  ctx.beginPath(); ctx.roundRect(-16, -70, 32, 42, 8); ctx.fill();
+  ctx.strokeStyle = theme.trim; ctx.lineWidth = 2; ctx.stroke();
+
+  // 肩甲高光
+  ctx.fillStyle = theme.trim;
+  ctx.beginPath(); ctx.arc(-14, -66, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(14, -66, 7, 0, Math.PI * 2); ctx.fill();
+
+  // 頭部與英氣髮型/頭飾
+  ctx.fillStyle = "#fde68a";
+  ctx.beginPath(); ctx.arc(0, -82, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = theme.armor2;
+  ctx.beginPath(); ctx.arc(0, -85, 11, Math.PI, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = theme.trim;
+  ctx.fillRect(4, -84, 5, 3);
+
+  // #7 Warlord 專屬雙翎羽
+  if (p.id === 7) {
     ctx.strokeStyle = "#f43f5e"; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(-4, -88); ctx.quadraticCurveTo(-24, -112, -32, -96); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(4, -88); ctx.quadraticCurveTo(-16, -116, -26, -102); ctx.stroke();
-    ctx.fillStyle = "#ef4444"; ctx.fillRect(18, -96, 6, 70);
-    ctx.beginPath(); ctx.arc(24, -84, 15, -1.3, 1.3); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-3, -94); ctx.quadraticCurveTo(-24, -118 + wave, -34, -100); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(3, -94); ctx.quadraticCurveTo(-18, -122 + wave, -28, -106); ctx.stroke();
   }
+
+  // 專屬漸層發光神兵武器
+  ctx.save();
+  ctx.translate(16, -50);
+  if (p.swingT > 0 || isCutIn) ctx.rotate(0.85);
+  ctx.fillStyle = theme.wpn;
+  if (p.id === 4) {
+    ctx.fillRect(-4, -8, 38, 14);
+  } else if (p.id === 3 || p.id === 7) {
+    ctx.fillRect(-2, -46, 5, 68);
+    ctx.beginPath(); ctx.arc(4, -36, 15, -1.3, 1.3); ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(-3, 6); ctx.lineTo(-3, -54); ctx.lineTo(0, -64); ctx.lineTo(3, -54); ctx.lineTo(3, 6);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
 
   ctx.restore();
 }
-
-const HERO_DATA = {
-  1: { name: "ARTHUR", hp: 20000, spd: 250, s1Tag: "DMG", s2Tag: "SHIELD", s3Tag: "EXEC", cd1: 6, cd2: 8, cd3: 18, ultName: "SACRED JUDGMENT", ultColor: "#fbbf24" },
-  2: { name: "SHADOW", hp: 12000, spd: 340, s1Tag: "DASH", s2Tag: "DODGE", s3Tag: "INVULN", cd1: 6, cd2: 10, cd3: 18, ultName: "DEATH STRIKE", ultColor: "#c084fc" },
-  3: { name: "TITAN", hp: 28000, spd: 220, s1Tag: "HEAL", s2Tag: "SPIN", s3Tag: "RAGE", cd1: 4, cd2: 4, cd3: 18, ultName: "BERSERK BLOOD", ultColor: "#f97316" },
-  4: { name: "VALKYRIE", hp: 10000, spd: 310, s1Tag: "ROLL", s2Tag: "GUARD", s3Tag: "CANNON", cd1: 6, cd2: 6, cd3: 18, ultName: "MEGA CANNON", ultColor: "#fde047" },
-  5: { name: "SAGE", hp: 15000, spd: 260, s1Tag: "STUN", s2Tag: "GUARD", s3Tag: "WRATH", cd1: 8, cd2: 6, cd3: 15, ultName: "SAGE WRATH", ultColor: "#2dd4bf" },
-  6: { name: "SWORD SAINT", hp: 11000, spd: 330, s1Tag: "DASH", s2Tag: "INVULN", s3Tag: "LOTUS", cd1: 6, cd2: 6, cd3: 18, ultName: "LOTUS BLADE", ultColor: "#38bdf8" },
-  7: { name: "WARLORD", hp: 17000, spd: 270, s1Tag: "CLEAVE", s2Tag: "SHIELD", s3Tag: "DEMON", cd1: 10, cd2: 6, cd3: 24, ultName: "DEMON DESCENT", ultColor: "#f43f5e" }
-};
-
-const BOSS_DATA = {
-  1: { name: "VOID OVERLORD", hp: 70000, atk: 1100, spd: 125 },
-  2: { name: "ABYSS TYRANT", hp: 40000, atk: 1900, spd: 165 },
-  3: { name: "STORM DRAGON", hp: 120000, atk: 2600, spd: 145 }
-};
-
-const ITEM_DATA = {
-  1: { name: "Swift Boots", desc: "All Skill CD -20%" },
-  2: { name: "Omen Armor", desc: "Boss Damage -20%" },
-  3: { name: "Infinity Edge", desc: "+40% Crit Rate (Gold Big Dmg)" },
-  4: { name: "Executioner", desc: "Ultimate 1.5x when Boss < 30% HP" },
-  5: { name: "Phoenix Crest", desc: "All Healing +50%" }
-};
-
-let P = {}, B = {}, ultFx = null, lastTime = 0, shakeT = 0, shopOpen = false;
+let P = {}, B = {}, ultFx = null, lastTime = 0, shakeT = 0, shopOpen = false, inBattle = false;
 
 function hasItem(id) { return P.items && P.items.includes(id); }
-
 function getSkillCd(base) { return hasItem(1) ? Number((base * 0.8).toFixed(1)) : base; }
 
 function healP(amt) {
@@ -421,7 +652,7 @@ function healP(amt) {
   if (B.id === 3 && P.elapsed > 30) amt = Math.round(amt * 0.4);
   const old = P.hp;
   P.hp = Math.min(P.maxHp, P.hp + amt);
-  if (P.hp > old) addFloat(P.x, groundY - 95, 0, false, "+" + Math.round(P.hp - old));
+  if (P.hp > old) addFloat(P.x, groundY - 105, 0, false, "+" + Math.round(P.hp - old));
 }
 
 function openShop() {
@@ -436,8 +667,8 @@ function openShop() {
   avail.forEach(id => {
     const it = ITEM_DATA[id];
     const btn = document.createElement("button");
-    btn.className = "item-btn";
-    btn.innerHTML = "#" + id + " " + it.name + "<br><span style='font-size:10px;font-weight:normal;color:#fef3c7;'>" + it.desc + "</span>";
+    btn.className = "item-card";
+    btn.innerHTML = "<strong>#" + id + " " + it.name + "</strong><br><span style='font-size:10px;color:#fef3c7;'>" + it.desc + "</span>";
     btn.onclick = () => { P.items.push(id); closeShop(); };
     sg.appendChild(btn);
   });
@@ -448,51 +679,51 @@ function closeShop() {
   shopOpen = false;
   document.getElementById("shopModal").classList.add("hidden");
 }
-function selectHero(id, btnEl) {
-  document.querySelectorAll("#rosterBar .r-btn").forEach(b => b.classList.remove("active"));
-  if (btnEl) btnEl.classList.add("active");
-  P.id = id;
+
+function enterBattle() {
+  document.getElementById("selectScreen").classList.add("hidden");
+  document.getElementById("gameCanvas").classList.remove("hidden");
+  document.getElementById("battleUi").classList.remove("hidden");
+  inBattle = true;
   resetGame();
 }
 
-function selectBoss(id, btnEl) {
-  document.querySelectorAll("#bossBar .b-btn").forEach(b => b.classList.remove("active"));
-  if (btnEl) btnEl.classList.add("active");
-  B.id = id;
-  resetGame();
+function returnLobby() {
+  inBattle = false;
+  closeShop();
+  document.getElementById("gameCanvas").classList.add("hidden");
+  document.getElementById("battleUi").classList.add("hidden");
+  document.getElementById("selectScreen").classList.remove("hidden");
+  buildLobby();
 }
 
 function resetGame() {
-  const hid = P.id || 1;
-  const bid = B.id || 1;
-  const d = HERO_DATA[hid];
-  const bd = BOSS_DATA[bid];
+  const d = HERO_DATA[pickedHero];
+  const bd = BOSS_DATA[pickedBoss];
   P = {
-    id: hid, x: Math.round(W * 0.25), facing: 1,
+    id: pickedHero, x: 420, facing: 1,
     hp: d.hp, maxHp: d.hp, shield: 0,
     cd1: 0, cd2: 0, cd3: 0, items: [], elapsed: 0, nextShopT: 15,
     invulnT: 0, dodgeT: 0, drT: 0, drVal: 0, rageT: 0, boost: 1, empA: false, swingT: 0,
     stacks: 0, qi: 0, dashStreak: 0, enchStacks: 0, enchT: 0, sweepReady: false
   };
   B = {
-    id: bid, x: Math.round(W * 0.72), facing: -1,
+    id: pickedBoss, x: 1150, facing: -1,
     hp: bd.hp, maxHp: bd.hp, atk: bd.atk, spd: bd.spd,
     state: "chase", timer: 0, cd: 1.4, hitFlash: 0, stunT: 0
   };
+  camX = Math.max(0, Math.min(WORLD_W - W, P.x - W * 0.35));
   ultFx = null;
   closeShop();
   document.getElementById("hName").textContent = d.name;
   document.getElementById("bName").textContent = bd.name;
-  document.getElementById("s1Lbl").textContent = d.s1Tag;
-  document.getElementById("s2Lbl").textContent = d.s2Tag;
-  document.getElementById("s3Lbl").textContent = d.s3Tag;
   floats.length = 0;
   slashes.length = 0;
 }
 
 function triggerUlt(d) {
-  ultFx = { t: 0.65, title: d.ultName, color: d.ultColor };
-  shakeT = 0.28;
+  ultFx = { t: 0.75, title: d.ultName, color: d.ultColor };
+  shakeT = 0.3;
 }
 
 function dealToBoss(rawDmg, range, color, isUlt) {
@@ -507,114 +738,114 @@ function dealToBoss(rawDmg, range, color, isUlt) {
   P.boost = 1;
   B.hp = Math.max(0, B.hp - finalDmg);
   B.hitFlash = 0.14;
-  if (isCrit) shakeT = 0.16;
-  slashes.push({ x: B.x - P.facing * 20, y: groundY - 65, r: 62, color: color || "#38bdf8", life: 1.0 });
-  addFloat(B.x, groundY - 125, finalDmg, isCrit);
+  if (isCrit) shakeT = 0.18;
+  slashes.push({ wx: B.x - P.facing * 20, y: groundY - 70, r: 68, color: color || "#38bdf8", life: 1.0 });
+  addFloat(B.x, groundY - 135, finalDmg, isCrit);
   return finalDmg;
 }
 
 function useSkill(slot) {
-  if (P.hp <= 0 || B.hp <= 0 || shopOpen) return;
+  if (!inBattle || P.hp <= 0 || B.hp <= 0 || shopOpen) return;
   const d = HERO_DATA[P.id];
   if (slot === 1 && P.cd1 > 0) return;
   if (slot === 2 && P.cd2 > 0) return;
   if (slot === 3 && P.cd3 > 0) return;
 
-  P.swingT = 0.22;
+  P.swingT = 0.24;
   if (slot === 1) P.cd1 = getSkillCd(d.cd1);
   if (slot === 2) P.cd2 = getSkillCd(d.cd2);
   if (slot === 3) { P.cd3 = getSkillCd(d.cd3); triggerUlt(d); }
 
   if (P.id === 1) {
-    if (slot === 0) dealToBoss(800, 155, "#60a5fa", false);
-    if (slot === 1) { dealToBoss(2000, 180, "#fbbf24", false); P.boost = 1.3; healP(500); }
-    if (slot === 2) { P.shield += 2500; dealToBoss(2000, 190, "#38bdf8", false); addFloat(P.x, groundY - 95, 0, false, "+2500 SHIELD"); }
-    if (slot === 3) { dealToBoss(4000 + Math.round(0.12 * (B.maxHp - B.hp)), 220, "#fde047", true); healP(2500); }
+    if (slot === 0) dealToBoss(800, 165, "#60a5fa", false);
+    if (slot === 1) { dealToBoss(2000, 190, "#fbbf24", false); P.boost = 1.3; healP(500); }
+    if (slot === 2) { P.shield += 2500; dealToBoss(2000, 200, "#38bdf8", false); addFloat(P.x, groundY - 105, 0, false, "+2500 SHIELD"); }
+    if (slot === 3) { dealToBoss(4000 + Math.round(0.12 * (B.maxHp - B.hp)), 240, "#fde047", true); healP(2500); }
   } else if (P.id === 2) {
-    if (slot === 0) { dealToBoss(P.empA ? 1500 : 700, 150, "#c084fc", false); if (P.empA) { P.cd3 = Math.max(0, P.cd3 - 2); P.empA = false; } }
-    if (slot === 1) { P.x = Math.max(50, Math.min(W - 50, P.x + P.facing * 150)); P.empA = true; dealToBoss(1500, 170, "#c084fc", false); }
-    if (slot === 2) { P.dodgeT = 5.0; addFloat(P.x, groundY - 95, 0, false, "DODGE UP"); }
-    if (slot === 3) { P.invulnT = 1.5; dealToBoss(5000 + Math.round(0.05 * B.maxHp), 200, "#e879f9", true); }
+    if (slot === 0) { dealToBoss(P.empA ? 1500 : 700, 160, "#c084fc", false); if (P.empA) { P.cd3 = Math.max(0, P.cd3 - 2); P.empA = false; } }
+    if (slot === 1) { P.x = Math.max(60, Math.min(WORLD_W - 60, P.x + P.facing * 170)); P.empA = true; dealToBoss(1500, 185, "#c084fc", false); }
+    if (slot === 2) { P.dodgeT = 5.0; addFloat(P.x, groundY - 105, 0, false, "DODGE UP"); }
+    if (slot === 3) { P.invulnT = 1.5; dealToBoss(5000 + Math.round(0.05 * B.maxHp), 220, "#e879f9", true); }
   } else if (P.id === 3) {
-    if (slot === 0) dealToBoss(450, 160, "#f97316", false);
-    if (slot === 1) { dealToBoss(800, 170, "#fb923c", false); healP(1200); }
-    if (slot === 2) { dealToBoss(2200, 190, "#ef4444", false); }
+    if (slot === 0) dealToBoss(450, 170, "#f97316", false);
+    if (slot === 1) { dealToBoss(800, 180, "#fb923c", false); healP(1200); }
+    if (slot === 2) { dealToBoss(2200, 200, "#ef4444", false); }
     if (slot === 3) { P.rageT = 6.0; healP(4500); }
   } else if (P.id === 4) {
-    if (slot === 0) { dealToBoss(P.empA ? 2500 + Math.round(0.03 * B.maxHp) : 1800, 390, "#fbbf24", false); P.empA = false; P.cd1 = Math.max(0, P.cd1 - 1.0); P.cd2 = Math.max(0, P.cd2 - 1.0); }
-    if (slot === 1) { P.x = Math.max(50, Math.min(W - 50, P.x + (moveX !== 0 ? Math.sign(moveX) : -P.facing) * 140)); P.invulnT = 1.0; P.empA = true; addFloat(P.x, groundY - 95, 0, false, "INVULN ROLL"); }
-    if (slot === 2) { P.drT = 3.0; P.drVal = 0.25; dealToBoss(800, 370, "#f43f5e", false); addFloat(P.x, groundY - 95, 0, false, "GUARD"); }
-    if (slot === 3) { dealToBoss(4500, 440, "#fde047", true); healP(2000); }
+    if (slot === 0) { dealToBoss(P.empA ? 2500 + Math.round(0.03 * B.maxHp) : 1800, 420, "#fbbf24", false); P.empA = false; P.cd1 = Math.max(0, P.cd1 - 1.0); P.cd2 = Math.max(0, P.cd2 - 1.0); }
+    if (slot === 1) { P.x = Math.max(60, Math.min(WORLD_W - 60, P.x + (moveX !== 0 ? Math.sign(moveX) : -P.facing) * 160)); P.invulnT = 1.0; P.empA = true; addFloat(P.x, groundY - 105, 0, false, "INVULN ROLL"); }
+    if (slot === 2) { P.drT = 3.0; P.drVal = 0.25; dealToBoss(800, 400, "#f43f5e", false); addFloat(P.x, groundY - 105, 0, false, "GUARD"); }
+    if (slot === 3) { dealToBoss(4500, 480, "#fde047", true); healP(2000); }
   } else if (P.id === 5) {
-    if (slot === 0) dealToBoss(750 + P.stacks * 750, 165, "#2dd4bf", false);
-    if (slot === 1) { B.stunT = 2.0; dealToBoss(1000, 185, "#fbbf24", false); addFloat(B.x, groundY - 145, 0, false, "STUNNED!"); }
-    if (slot === 2) { P.drT = 3.0; P.drVal = 0.35; addFloat(P.x, groundY - 95, 0, false, "IRON GUARD"); }
-    if (slot === 3) { B.stunT = 2.0; P.drT = 5.0; P.drVal = 0.60; addFloat(P.x, groundY - 95, 0, false, "SAGE WRATH"); }
-    if (slot > 0 && P.stacks < 3) { P.stacks++; addFloat(P.x, groundY - 115, 0, false, "STACK " + P.stacks + "/3"); }
+    if (slot === 0) dealToBoss(750 + P.stacks * 750, 175, "#2dd4bf", false);
+    if (slot === 1) { B.stunT = 2.0; dealToBoss(1000, 195, "#fbbf24", false); addFloat(B.x, groundY - 155, 0, false, "STUNNED!"); }
+    if (slot === 2) { P.drT = 3.0; P.drVal = 0.35; addFloat(P.x, groundY - 105, 0, false, "IRON GUARD"); }
+    if (slot === 3) { B.stunT = 2.0; P.drT = 5.0; P.drVal = 0.60; addFloat(P.x, groundY - 105, 0, false, "SAGE WRATH"); }
+    if (slot > 0 && P.stacks < 3) { P.stacks++; addFloat(P.x, groundY - 125, 0, false, "STACK " + P.stacks + "/3"); }
   } else if (P.id === 6) {
     if (slot === 0) {
       if (P.empA) {
-        const dealt = dealToBoss(1250 + Math.round(0.05 * B.maxHp), 185, "#38bdf8", false);
+        const dealt = dealToBoss(1250 + Math.round(0.05 * B.maxHp), 195, "#38bdf8", false);
         P.qi = Math.min(5, P.qi + 1);
         P.empA = false;
         if (dealt) healP(Math.round(dealt * 0.4));
-        addFloat(P.x, groundY - 110, 0, false, "QI " + P.qi + "/5");
+        addFloat(P.x, groundY - 120, 0, false, "QI " + P.qi + "/5");
       } else {
-        dealToBoss(1250, 165, "#38bdf8", false);
+        dealToBoss(1250, 175, "#38bdf8", false);
       }
     }
     if (slot === 1) {
-      P.x = Math.max(50, Math.min(W - 50, P.x + P.facing * 140));
+      P.x = Math.max(60, Math.min(WORLD_W - 60, P.x + P.facing * 160));
       P.shield += 1500; P.empA = true;
-      dealToBoss(1000, 185, "#38bdf8", false);
+      dealToBoss(1000, 195, "#38bdf8", false);
       P.dashStreak++;
       if (P.dashStreak < 3) { P.cd1 = 0.2; } else { P.dashStreak = 0; }
     }
     if (slot === 2) {
       P.invulnT = 1.2; P.boost = 1.3;
       P.qi = Math.min(5, P.qi + 1);
-      dealToBoss(1000, 195, "#7dd3fc", false);
-      addFloat(P.x, groundY - 110, 0, false, "INVULN + QI " + P.qi + "/5");
+      dealToBoss(1000, 205, "#7dd3fc", false);
+      addFloat(P.x, groundY - 120, 0, false, "INVULN + QI " + P.qi + "/5");
     }
     if (slot === 3) {
       P.invulnT = 1.4;
       if (P.qi >= 5) {
-        dealToBoss(6000 + Math.round(0.20 * B.maxHp) + Math.round(0.30 * (B.maxHp - B.hp)), 280, "#fde047", true);
+        dealToBoss(6000 + Math.round(0.20 * B.maxHp) + Math.round(0.30 * (B.maxHp - B.hp)), 300, "#fde047", true);
         P.cd3 = getSkillCd(9);
-        addFloat(P.x, groundY - 115, 0, true, "5-QI LOTUS NUKE!");
+        addFloat(P.x, groundY - 125, 0, true, "5-QI LOTUS NUKE!");
       } else {
-        dealToBoss(Math.max(1, P.qi) * 1500, 240, "#38bdf8", true);
+        dealToBoss(Math.max(1, P.qi) * 1500, 250, "#38bdf8", true);
       }
       P.qi = 0;
     }
   } else if (P.id === 7) {
     if (P.sweepReady) {
       P.sweepReady = false;
-      const sw = dealToBoss(Math.round(0.18 * B.maxHp), 260, "#f43f5e", false);
+      const sw = dealToBoss(Math.round(0.18 * B.maxHp), 280, "#f43f5e", false);
       if (sw) healP(sw);
     }
     if (slot === 0) {
       const isEnch = (P.enchStacks > 0 || P.enchT > 0);
-      const dealt = dealToBoss(isEnch ? (1200 + Math.round(0.02 * B.maxHp)) : 800, 190, isEnch ? "#f43f5e" : "#fb7185", false);
+      const dealt = dealToBoss(isEnch ? (1200 + Math.round(0.02 * B.maxHp)) : 800, 200, isEnch ? "#f43f5e" : "#fb7185", false);
       if (dealt) healP(Math.round(dealt * (isEnch ? 1.0 : 0.5)));
       if (P.enchStacks > 0 && P.enchT > 0) P.cd3 = Math.max(0, P.cd3 - 1.5);
       if (P.enchStacks > 0) P.enchStacks--;
     }
     if (slot === 1) {
-      dealToBoss(1800 + Math.round(0.04 * B.maxHp), 215, "#f43f5e", false);
+      dealToBoss(1800 + Math.round(0.04 * B.maxHp), 225, "#f43f5e", false);
       P.enchStacks = 3;
-      addFloat(P.x, groundY - 110, 0, false, "ENCHANT x3");
+      addFloat(P.x, groundY - 120, 0, false, "ENCHANT x3");
     }
     if (slot === 2) {
       P.shield += 3000;
       healP(1000);
-      addFloat(P.x, groundY - 95, 0, false, "+3000 SHIELD");
+      addFloat(P.x, groundY - 105, 0, false, "+3000 SHIELD");
     }
     if (slot === 3) {
       P.invulnT = 2.5;
       P.enchT = 8.0;
       P.sweepReady = true;
-      dealToBoss(3000, 250, "#e11d48", true);
+      dealToBoss(3000, 270, "#e11d48", true);
     }
   }
 }
@@ -623,22 +854,17 @@ function loop(ts) {
   const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0.016);
   lastTime = ts;
 
-  if (shopOpen) {
+  if (!inBattle || shopOpen) {
     requestAnimationFrame(loop);
     return;
   }
 
   if (ultFx && ultFx.t > 0) {
     ultFx.t -= dt;
-    ctx.save();
-    const zoom = 1.65;
-    ctx.translate(W * 0.5 - P.x * zoom, H * 0.55 - (groundY - 45) * zoom);
-    ctx.scale(zoom, zoom);
-    drawArcadeMap();
-    drawBossModel(B);
-    drawHeroModel(P);
-    ctx.restore();
-    drawUltCutIn(ultFx);
+    drawDesertStage(ts * 0.001);
+    drawBossArt(B);
+    drawHeroArt(P);
+    drawGenshinUlt(ultFx, P);
     requestAnimationFrame(loop);
     return;
   }
@@ -655,9 +881,13 @@ function loop(ts) {
   if (keys["a"] || keys["arrowleft"]) vx = -1;
   if (keys["d"] || keys["arrowright"]) vx = 1;
   if (vx !== 0 && P.hp > 0) {
-    P.x = Math.max(45, Math.min(W - 45, P.x + vx * HERO_DATA[P.id].spd * dt));
+    P.x = Math.max(60, Math.min(WORLD_W - 60, P.x + vx * HERO_DATA[P.id].spd * dt));
     P.facing = vx > 0 ? 1 : -1;
   }
+
+  // 平滑攝影機跟隨英雄在 2200px 沙漠綠洲舞台左右捲動
+  const targetCam = Math.max(0, Math.min(WORLD_W - W, P.x - W * 0.36));
+  camX += (targetCam - camX) * Math.min(1, dt * 8);
 
   if (P.cd1 > 0) P.cd1 = Math.max(0, P.cd1 - dt);
   if (P.cd2 > 0) P.cd2 = Math.max(0, P.cd2 - dt);
@@ -666,10 +896,7 @@ function loop(ts) {
   if (P.dodgeT > 0) P.dodgeT = Math.max(0, P.dodgeT - dt);
   if (P.drT > 0) P.drT = Math.max(0, P.drT - dt);
   if (P.enchT > 0) P.enchT = Math.max(0, P.enchT - dt);
-  if (P.rageT > 0) {
-    P.rageT = Math.max(0, P.rageT - dt);
-    healP(600 * dt);
-  }
+  if (P.rageT > 0) { P.rageT = Math.max(0, P.rageT - dt); healP(600 * dt); }
   if (P.swingT > 0) P.swingT = Math.max(0, P.swingT - dt);
   if (B.hitFlash > 0) B.hitFlash = Math.max(0, B.hitFlash - dt);
   if (B.stunT > 0) B.stunT = Math.max(0, B.stunT - dt);
@@ -679,25 +906,20 @@ function loop(ts) {
     const dx = P.x - B.x;
     if (B.state === "chase") {
       B.facing = dx >= 0 ? 1 : -1;
-      if (Math.abs(dx) > 115) {
+      if (Math.abs(dx) > 130) {
         B.x += B.facing * B.spd * dt;
       } else {
         B.cd -= dt;
-        if (B.cd <= 0) {
-          B.state = "windup";
-          B.timer = B.id === 2 ? 0.85 : 1.05;
-        }
+        if (B.cd <= 0) { B.state = "windup"; B.timer = B.id === 2 ? 0.85 : 1.05; }
       }
     } else if (B.state === "windup") {
       B.timer -= dt;
       if (B.timer <= 0) {
-        B.state = "punch";
-        B.timer = 0.35;
-        shakeT = 0.22;
-        const inFront = (B.facing === -1 && P.x < B.x && B.x - P.x < 175) || (B.facing === 1 && P.x > B.x && P.x - B.x < 175);
+        B.state = "punch"; B.timer = 0.35; shakeT = 0.24;
+        const inFront = (B.facing === -1 && P.x < B.x && B.x - P.x < 190) || (B.facing === 1 && P.x > B.x && P.x - B.x < 190);
         if (inFront) {
           if (P.invulnT > 0 || (P.dodgeT > 0 && Math.random() < 0.7)) {
-            addFloat(P.x, groundY - 95, 0, false, "DODGED!");
+            addFloat(P.x, groundY - 105, 0, false, "DODGED!");
           } else {
             let totalDr = (P.drT > 0 ? P.drVal : 0) + (P.id === 5 ? P.stacks * 0.15 : 0) + (hasItem(2) ? 0.2 : 0);
             let rawBossDmg = B.atk * (P.elapsed > 30 ? 1.3 : 1);
@@ -706,33 +928,27 @@ function loop(ts) {
             if (totalDr > 1.0) {
               const ref = Math.round(rawBossDmg * (totalDr - 1.0));
               B.hp = Math.max(0, B.hp - ref);
-              addFloat(B.x, groundY - 125, ref, true);
+              addFloat(B.x, groundY - 135, ref, true);
             } else {
               let dmg = Math.round(rawBossDmg * Math.max(0, 1 - totalDr));
-              if (P.shield > 0) {
-                const abs = Math.min(P.shield, dmg);
-                P.shield -= abs; dmg -= abs;
-              }
+              if (P.shield > 0) { const abs = Math.min(P.shield, dmg); P.shield -= abs; dmg -= abs; }
               P.hp = Math.max(0, P.hp - dmg);
-              if (dmg > 0) addFloat(P.x, groundY - 95, dmg, false);
+              if (dmg > 0) addFloat(P.x, groundY - 105, dmg, false);
             }
           }
         }
       }
     } else if (B.state === "punch") {
       B.timer -= dt;
-      if (B.timer <= 0) {
-        B.state = "chase";
-        B.cd = B.id === 2 ? 1.1 : 1.4;
-      }
+      if (B.timer <= 0) { B.state = "chase"; B.cd = B.id === 2 ? 1.1 : 1.4; }
     }
   }
 
   ctx.save();
   if (shakeT > 0) ctx.translate(Math.random() * 10 - 5, Math.random() * 10 - 5);
-  drawArcadeMap();
-  drawBossModel(B);
-  drawHeroModel(P);
+  drawDesertStage(ts * 0.001);
+  drawBossArt(B);
+  drawHeroArt(P);
   updateAndDrawFx(dt);
   ctx.restore();
 
@@ -742,23 +958,24 @@ function loop(ts) {
   document.getElementById("bHpTxt").textContent = Math.round(B.hp) + " / " + B.maxHp;
   document.getElementById("bBar").style.width = ((B.hp / B.maxHp) * 100) + "%";
   const itemNames = P.items.length ? P.items.map(id => ITEM_DATA[id].name).join("+") : "NONE";
-  document.getElementById("hBuffTxt").textContent = P.hp <= 0 ? "DEFEAT" : ("ITEMS: " + itemNames);
-  document.getElementById("bBuffTxt").textContent = B.hp <= 0 ? "KO!" : (B.stunT > 0 ? "💫 STUNNED!" : (B.state === "windup" ? "⚠️ FIST CHARGING!" : "GIANT FIST"));
+  document.getElementById("hSubTxt").textContent = P.hp <= 0 ? "DEFEAT" : (P.id === 6 ? "QI: " + P.qi + "/5 | " + itemNames : "ITEMS: " + itemNames);
+  document.getElementById("bSubTxt").textContent = B.hp <= 0 ? "KO! VICTORY" : (B.stunT > 0 ? "💫 STUNNED!" : (B.state === "windup" ? "⚠️ FIST CHARGING!" : "GIANT FIST"));
 
   const slots = new Array(1, 2, 3);
   slots.forEach(i => {
     const cd = P["cd" + i];
-    const btn = document.getElementById("btnS" + i);
-    const cdEl = document.getElementById("s" + i + "Cd");
-    btn.classList.toggle("on-cd", cd > 0);
-    cdEl.textContent = cd > 0 ? cd.toFixed(1) + "s" : "";
+    const mask = document.getElementById("cd" + i);
+    if (cd > 0) {
+      mask.classList.remove("hidden");
+      mask.textContent = cd.toFixed(1) + "s";
+    } else {
+      mask.classList.add("hidden");
+    }
   });
 
   requestAnimationFrame(loop);
 }
 
-P.id = 1; B.id = 1;
-resetGame();
 requestAnimationFrame(loop);
 </script>
 </body>
