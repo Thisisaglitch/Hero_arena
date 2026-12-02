@@ -1,122 +1,169 @@
-<!DOCTYPE html>
-<html lang="zh-HK">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>王者榮耀 RPG：S1.1 定稿版</title>
-<style>
-  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-  body { margin: 0; background: #0f172a; color: #f8fafc; padding: 14px; display: flex; justify-content: center; }
-  .app { width: 100%; max-width: 600px; }
-  .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
-  h2, h3 { margin: 0 0 8px 0; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .scroll-box { max-height: 210px; overflow-y: auto; padding-right: 2px; margin-bottom: 10px; }
-  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
-  .tab-btn { background: #334155; color: #cbd5e1; padding: 6px 10px; font-size: 12px; border-radius: 6px; text-align: center; }
-  .tab-btn.active { background: #2563eb; color: #fff; outline: 1px solid #60a5fa; }
-  .search-input { width: 100%; background: #0f172a; border: 1px solid #475569; color: #f8fafc; border-radius: 8px; padding: 9px 10px; font-size: 14px; margin-bottom: 8px; }
-  .search-input:focus { outline: none; border-color: #38bdf8; }
-  button { background: #2563eb; color: #fff; border: none; border-radius: 8px; padding: 10px 9px; font-size: 13px; font-weight: bold; cursor: pointer; transition: 0.15s; text-align: left; }
-  button:hover:not(:disabled) { background: #1d4ed8; }
-  button:disabled { background: #475569; color: #94a3b8; cursor: not-allowed; }
-  button.selected { outline: 2px solid #fbbf24; background: #1e40af; }
-  button.ult { background: #7c3aed; }
-  button.ult:hover:not(:disabled) { background: #6d28d9; }
-  .bar-bg { background: #0f172a; border-radius: 999px; height: 14px; overflow: hidden; margin: 4px 0 8px 0; border: 1px solid #334155; }
-  .bar-fill { height: 100%; transition: width 0.25s; }
-  .boss-fill { background: linear-gradient(90deg, #dc2626, #f97316); }
-  .hero-fill { background: linear-gradient(90deg, #16a34a, #22c55e); }
-  .row { display: flex; justify-content: space-between; font-size: 13px; font-weight: bold; }
-  .badge { display: inline-block; background: #334155; color: #fbbf24; padding: 2px 6px; border-radius: 4px; font-size: 11px; margin-right: 4px; margin-bottom: 4px; }
-  #log { background: #020617; border: 1px solid #334155; border-radius: 8px; padding: 10px; height: 210px; overflow-y: auto; font-size: 13px; line-height: 1.55; }
-  .log-line { margin-bottom: 4px; border-bottom: 1px dashed #1e293b; padding-bottom: 2px; }
-  .hidden { display: none; }
-</style>
-</head>
-<body>
-<div class="app">
-  <div id="setupScreen" class="card">
-    <div class="row"><h2>⚔️ 王者榮耀 RPG：S1.1</h2><span id="statsTxt" style="color:#38bdf8;font-size:12px;">總對局: 0 場</span></div>
-    <h3 id="recTitle" style="color:#fbbf24;font-size:14px;">⭐ 新手推薦英雄</h3>
-    <div id="recGrid" class="grid" style="margin-bottom:10px;"></div>
-
-    <h3 style="font-size:14px;">1. 全部英雄圖鑑（編號 / 名稱搜尋）</h3>
-    <div id="roleTabs" class="tabs"></div>
-    <input id="heroSearch" class="search-input" type="text" placeholder="🔍 輸入英雄編號（如 6）或名字（如 李白）..." oninput="renderHeroList()">
-    <div id="heroGrid" class="grid scroll-box"></div>
-
-    <h3 style="font-size:14px;">2. 選擇首領 (Boss)</h3>
-    <div id="bossGrid" class="grid scroll-box" style="max-height:130px;margin-bottom:12px;"></div>
-    <button id="startBtn" style="width:100%;text-align:center;font-size:15px;padding:12px;background:#16a34a;">🚀 開始對決</button>
-  </div>
-
   <div id="battleScreen" class="hidden">
+    <div id="arenaStage" class="arena">
+      <div id="slashFx" class="slash-fx"></div>
+      <div class="arena-floor"></div>
+      <div id="heroSprite" class="fighter">
+        <div id="heroAvatar" class="avatar">⚔️</div>
+        <div id="heroStageName" class="f-label">Hero</div>
+      </div>
+      <div style="z-index:2;color:#fbbf24;font-weight:900;font-size:14px;margin-bottom:28px;text-shadow:0 0 8px #000;">VS</div>
+      <div id="bossSprite" class="fighter">
+        <div id="bossAvatar" class="avatar boss-avatar">🐉</div>
+        <div id="bossStageName" class="f-label">Boss</div>
+      </div>
+    </div>
+
     <div class="card">
-      <div class="row"><span id="turnTxt">第 1 回合</span><span id="itemsTxt">神裝: 無</span></div>
-      <hr style="border-color:#334155;margin:8px 0;">
+      <div class="row">
+        <span id="turnTxt">Turn 1</span>
+        <button id="modeToggleBtn" class="mode-btn" onclick="toggleMode()">🎬 Arena Mode</button>
+        <span id="itemsTxt">Items: None</span>
+      </div>
+      <hr style="border-color:#334155;margin:6px 0;">
       <div class="row"><span id="bossName">Boss</span><span id="bossHpTxt">0 / 0</span></div>
       <div class="bar-bg"><div id="bossBar" class="bar-fill boss-fill" style="width:100%"></div></div>
       <div id="bossTags"></div>
-      <div class="row" style="margin-top:6px;"><span id="heroName">Hero</span><span id="heroHpTxt">0 / 0</span></div>
+      <div class="row" style="margin-top:4px;"><span id="heroName">Hero</span><span id="heroHpTxt">0 / 0</span></div>
       <div class="bar-bg"><div id="heroBar" class="bar-fill hero-fill" style="width:100%"></div></div>
       <div id="heroTags"></div>
     </div>
 
     <div id="shopCard" class="card hidden" style="border-color:#fbbf24;">
-      <h3 style="color:#fbbf24;">🛒 神裝商店（輸入編號或名稱搜尋）</h3>
-      <input id="shopSearch" class="search-input" type="text" placeholder="🔍 輸入神裝編號（如 1）或名稱（如 破軍）..." oninput="renderShopBtns()">
-      <div id="shopBtns" class="grid scroll-box" style="max-height:180px;margin-bottom:0;"></div>
+      <h3 style="color:#fbbf24;">🛒 Item Shop (Search # or Name)</h3>
+      <input id="shopSearch" class="search-input" type="text" placeholder="🔍 Search item # (e.g. 1) or name..." oninput="renderShopBtns()">
+      <div id="shopBtns" class="grid scroll-box" style="max-height:175px;margin-bottom:0;"></div>
     </div>
 
     <div id="actCard" class="card">
       <div class="grid">
-        <button id="btn0" onclick="act(0)">0. 普攻</button>
-        <button id="btn1" onclick="act(1)">1. 技能一</button>
-        <button id="btn2" onclick="act(2)">2. 技能二</button>
-        <button id="btn3" class="ult" onclick="act(3)">3. 終極大招</button>
+        <button id="btn0" onclick="act(0)">0. Basic Attack</button>
+        <button id="btn1" onclick="act(1)">1. Skill 1</button>
+        <button id="btn2" onclick="act(2)">2. Skill 2</button>
+        <button id="btn3" class="ult" onclick="act(3)">3. Ultimate</button>
       </div>
     </div>
 
     <div id="log"></div>
     <div id="endBtns" class="grid hidden" style="margin-top:10px;">
-      <button style="text-align:center;background:#16a34a;" onclick="startGame()">⚔️ 再戰一局</button>
-      <button style="text-align:center;background:#475569;" onclick="backToLobby()">🔄 返回大廳</button>
+      <button style="text-align:center;background:#16a34a;" onclick="startGame()">⚔️ Play Again</button>
+      <button style="text-align:center;background:#475569;" onclick="backToLobby()">🔄 Back to Lobby</button>
     </div>
   </div>
 </div>
 
 <script>
-const ROLES = new Array("全部", "戰士", "刺客", "射手", "坦克", "法師", "輔助");
+const ROLES = new Array("All", "Warrior", "Assassin", "Marksman", "Tank", "Mage", "Support");
 const NEWBIE_HEROES = new Array(3, 1);
 const HEROES = {
-  1: { name: "亞瑟", role: "戰士", hp: 20000, cd0: 0, cd1: 3, cd2: 4, cd3: 6, s0: "普攻(800)", s1: "誓約之盾(2000+下技能1.3x+回500)", s2: "迴旋打擊(2000+3回500灼燒+回1000)", s3: "聖劍裁決(4000+12%已損血+回2500)" },
-  2: { name: "蘭陵王", role: "刺客", hp: 12000, cd0: 0, cd1: 3, cd2: 5, cd3: 6, s0: "普攻(700/強A減大CD)", s1: "秘技·分身(1500+強化下A)", s2: "秘技·隱襲(90%遞減閃避)", s3: "秘技·暗襲(5000+5%最大血+無敵)" },
-  3: { name: "程咬金", role: "坦克", hp: 28000, cd0: 0, cd1: 2, cd2: 2, cd3: 6, s0: "普攻(400)", s1: "爆裂雙斧(750+回1000)", s2: "激熱回旋(2000)", s3: "正義潛能(3回合巨額回血+1.2x傷)" },
-  4: { name: "孫尚香", role: "射手", hp: 10000, cd0: 0, cd1: 3, cd2: 3, cd3: 6, s0: "普攻(1800/強A2500+3%最大血+吸血)", s1: "翻滾突襲(500+無敵+強A)", s2: "紅蓮爆彈(500+20%免傷)", s3: "究極弩炮(3000暴擊+50%吸血+回2000)" },
-  5: { name: "老夫子", role: "戰士", hp: 15000, cd0: 0, cd1: 4, cd2: 3, cd3: 5, s0: "普攻(750+每層750)", s1: "聖人訓誡(暈1回+疊層)", s2: "舉一反三(30%免傷+疊層)", s3: "聖人之威(暈1回+3回50%免傷+疊層)" },
-  6: { name: "李白", role: "刺客", hp: 11000, cd0: 0, cd1: 3, cd2: 3, cd3: 6, s0: "普攻(1250/強A+4~6%總血+50%吸血)", s1: "將進酒(1000+1500盾+強A)", s2: "神來之筆(1000+無敵+下回1.3x+1氣)", s3: "青蓮劍歌(+1氣/滿5氣核爆20%總血+30%斬殺)" },
-  7: { name: "呂布", role: "戰士", hp: 17000, cd0: 0, cd1: 5, cd2: 3, cd3: 8, s0: "普攻(800+50%吸/附魔1200+2%總血+100%吸)", s1: "方天畫斬(1800+4%總血+3層強A)", s2: "貪狼之握(3000盾+回1000)", s3: "魔神降世(3000+2回無敵+次回18%橫掃+5回附魔)" }
+  1: { name: "Arthur", icon: "🛡️", role: "Warrior", hp: 20000, cd0: 0, cd1: 3, cd2: 4, cd3: 6, s0: "Basic Atk (800)", s1: "Oath Shield (2000+Next 1.3x+Heal 500)", s2: "Whirlwind (2000+3T 500 Burn+Heal 1000)", s3: "Sacred Judgment (4000+12% Missing HP+Heal 2500)" },
+  2: { name: "Shadow", icon: "🗡️", role: "Assassin", hp: 12000, cd0: 0, cd1: 3, cd2: 5, cd3: 6, s0: "Basic Atk (700/Emp -1 Ult CD)", s1: "Shadow Clone (1500+Emp Next Atk)", s2: "Phantom Veil (90% Decaying Dodge)", s3: "Death Strike (5000+5% Max HP+Invuln)" },
+  3: { name: "Titan", icon: "🪓", role: "Tank", hp: 28000, cd0: 0, cd1: 2, cd2: 2, cd3: 6, s0: "Basic Atk (400)", s1: "Twin Axes (750+Heal 1000)", s2: "Heat Spin (2000)", s3: "Berserk Blood (3T Mega Regen+1.2x Dmg)" },
+  4: { name: "Valkyrie", icon: "🏹", role: "Marksman", hp: 10000, cd0: 0, cd1: 3, cd2: 3, cd3: 6, s0: "Basic Atk (1800/Emp 2500+3% Max HP+Lifesteal)", s1: "Tumble Shot (500+Invuln+Emp Atk)", s2: "Crimson Bomb (500+20% DR)", s3: "Mega Cannon (3000 Crit+50% Lifesteal+Heal 2000)" },
+  5: { name: "Grandmaster", icon: "🏮", role: "Warrior", hp: 15000, cd0: 0, cd1: 4, cd2: 3, cd3: 5, s0: "Basic Atk (750+750/Stack)", s1: "Sage Bind (Stun 1T+1 Stack)", s2: "Iron Stance (30% DR+1 Stack)", s3: "Sage Wrath (Stun 1T+3T 50% DR+1 Stack)" },
+  6: { name: "Sword Saint", icon: "🍶", role: "Assassin", hp: 11000, cd0: 0, cd1: 3, cd2: 3, cd3: 6, s0: "Basic Atk (1250/Emp+4~6% Max HP+50% Lifesteal)", s1: "Drunken Dash (1000+1500 Shield+Emp Atk)", s2: "Ink Circle (1000+Invuln+Next 1.3x+1 Qi)", s3: "Lotus Blade (+1 Qi/5 Qi Nuke 20% Max+30% Exec)" },
+  7: { name: "Warlord", icon: "🔱", role: "Warrior", hp: 17000, cd0: 0, cd1: 5, cd2: 3, cd3: 8, s0: "Basic Atk (800+50% LS/Ench 1200+2% Max+100% LS)", s1: "Halberd Cleave (1800+4% Max HP+3 Emp Atk)", s2: "Soul Grasp (3000 Shield+Heal 1000)", s3: "Demon Descent (3000+2T Invuln+Next 18% Sweep+5T Ench)" }
 };
 const BOSSES = {
-  1: { name: "暗影主宰", hp: 70000, atk: 1000 },
-  2: { name: "暗影暴君", hp: 40000, atk: 2000 },
-  3: { name: "風暴龍王", hp: 120000, atk: 3000 }
+  1: { name: "Void Overlord", icon: "👾", hp: 70000, atk: 1000 },
+  2: { name: "Abyss Tyrant", icon: "🦖", hp: 40000, atk: 2000 },
+  3: { name: "Storm Dragon", icon: "🐲", hp: 120000, atk: 3000 }
+};
+  <div id="battleScreen" class="hidden">
+    <div id="arenaStage" class="arena">
+      <div id="slashFx" class="slash-fx"></div>
+      <div class="arena-floor"></div>
+      <div id="heroSprite" class="fighter">
+        <div id="heroAvatar" class="avatar">⚔️</div>
+        <div id="heroStageName" class="f-label">Hero</div>
+      </div>
+      <div style="z-index:2;color:#fbbf24;font-weight:900;font-size:14px;margin-bottom:28px;text-shadow:0 0 8px #000;">VS</div>
+      <div id="bossSprite" class="fighter">
+        <div id="bossAvatar" class="avatar boss-avatar">🐉</div>
+        <div id="bossStageName" class="f-label">Boss</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <span id="turnTxt">Turn 1</span>
+        <button id="modeToggleBtn" class="mode-btn" onclick="toggleMode()">🎬 Arena Mode</button>
+        <span id="itemsTxt">Items: None</span>
+      </div>
+      <hr style="border-color:#334155;margin:6px 0;">
+      <div class="row"><span id="bossName">Boss</span><span id="bossHpTxt">0 / 0</span></div>
+      <div class="bar-bg"><div id="bossBar" class="bar-fill boss-fill" style="width:100%"></div></div>
+      <div id="bossTags"></div>
+      <div class="row" style="margin-top:4px;"><span id="heroName">Hero</span><span id="heroHpTxt">0 / 0</span></div>
+      <div class="bar-bg"><div id="heroBar" class="bar-fill hero-fill" style="width:100%"></div></div>
+      <div id="heroTags"></div>
+    </div>
+
+    <div id="shopCard" class="card hidden" style="border-color:#fbbf24;">
+      <h3 style="color:#fbbf24;">🛒 Item Shop (Search # or Name)</h3>
+      <input id="shopSearch" class="search-input" type="text" placeholder="🔍 Search item # (e.g. 1) or name..." oninput="renderShopBtns()">
+      <div id="shopBtns" class="grid scroll-box" style="max-height:175px;margin-bottom:0;"></div>
+    </div>
+
+    <div id="actCard" class="card">
+      <div class="grid">
+        <button id="btn0" onclick="act(0)">0. Basic Attack</button>
+        <button id="btn1" onclick="act(1)">1. Skill 1</button>
+        <button id="btn2" onclick="act(2)">2. Skill 2</button>
+        <button id="btn3" class="ult" onclick="act(3)">3. Ultimate</button>
+      </div>
+    </div>
+
+    <div id="log"></div>
+    <div id="endBtns" class="grid hidden" style="margin-top:10px;">
+      <button style="text-align:center;background:#16a34a;" onclick="startGame()">⚔️ Play Again</button>
+      <button style="text-align:center;background:#475569;" onclick="backToLobby()">🔄 Back to Lobby</button>
+    </div>
+  </div>
+</div>
+<script>
+const ROLES = new Array("All", "Warrior", "Assassin", "Marksman", "Tank", "Mage", "Support");
+const NEWBIE_HEROES = new Array(3, 1);
+const HEROES = {
+  1: { name: "Arthur", icon: "🛡️", role: "Warrior", hp: 20000, cd0: 0, cd1: 3, cd2: 4, cd3: 6, s0: "Basic Atk (800)", s1: "Oath Shield (2000+Next 1.3x+Heal 500)", s2: "Whirlwind (2000+3T 500 Burn+Heal 1000)", s3: "Sacred Judgment (4000+12% Missing HP+Heal 2500)" },
+  2: { name: "Shadow", icon: "🗡️", role: "Assassin", hp: 12000, cd0: 0, cd1: 3, cd2: 5, cd3: 6, s0: "Basic Atk (700/Emp -1 Ult CD)", s1: "Shadow Clone (1500+Emp Next Atk)", s2: "Phantom Veil (90% Decaying Dodge)", s3: "Death Strike (5000+5% Max HP+Invuln)" },
+  3: { name: "Titan", icon: "🪓", role: "Tank", hp: 28000, cd0: 0, cd1: 2, cd2: 2, cd3: 6, s0: "Basic Atk (400)", s1: "Twin Axes (750+Heal 1000)", s2: "Heat Spin (2000)", s3: "Berserk Blood (3T Mega Regen+1.2x Dmg)" },
+  4: { name: "Valkyrie", icon: "🏹", role: "Marksman", hp: 10000, cd0: 0, cd1: 3, cd2: 3, cd3: 6, s0: "Basic Atk (1800/Emp 2500+3% Max HP+Lifesteal)", s1: "Tumble Shot (500+Invuln+Emp Atk)", s2: "Crimson Bomb (500+20% DR)", s3: "Mega Cannon (3000 Crit+50% Lifesteal+Heal 2000)" },
+  5: { name: "Grandmaster", icon: "🏮", role: "Warrior", hp: 15000, cd0: 0, cd1: 4, cd2: 3, cd3: 5, s0: "Basic Atk (750+750/Stack)", s1: "Sage Bind (Stun 1T+1 Stack)", s2: "Iron Stance (30% DR+1 Stack)", s3: "Sage Wrath (Stun 1T+3T 50% DR+1 Stack)" },
+  6: { name: "Sword Saint", icon: "🍶", role: "Assassin", hp: 11000, cd0: 0, cd1: 3, cd2: 3, cd3: 6, s0: "Basic Atk (1250/Emp+4~6% Max HP+50% Lifesteal)", s1: "Drunken Dash (1000+1500 Shield+Emp Atk)", s2: "Ink Circle (1000+Invuln+Next 1.3x+1 Qi)", s3: "Lotus Blade (+1 Qi/5 Qi Nuke 20% Max+30% Exec)" },
+  7: { name: "Warlord", icon: "🔱", role: "Warrior", hp: 17000, cd0: 0, cd1: 5, cd2: 3, cd3: 8, s0: "Basic Atk (800+50% LS/Ench 1200+2% Max+100% LS)", s1: "Halberd Cleave (1800+4% Max HP+3 Emp Atk)", s2: "Soul Grasp (3000 Shield+Heal 1000)", s3: "Demon Descent (3000+2T Invuln+Next 18% Sweep+5T Ench)" }
+};
+const BOSSES = {
+  1: { name: "Void Overlord", icon: "👾", hp: 70000, atk: 1000 },
+  2: { name: "Abyss Tyrant", icon: "🦖", hp: 40000, atk: 2000 },
+  3: { name: "Storm Dragon", icon: "🐲", hp: 120000, atk: 3000 }
 };
 const ITEMS = {
-  1: { name: "冷靜之靴", desc: "技能冷卻 -1 回合(最低1)" },
-  2: { name: "不祥征兆", desc: "Boss傷害 -20%" },
-  3: { name: "無盡戰刃", desc: "40%機率暴擊(2.0x傷)" },
-  4: { name: "破軍", desc: "敵血<30%時終極大招 1.5x 傷" },
-  5: { name: "不死鳥之眼", desc: "回血效果 +50%" }
+  1: { name: "Swift Boots", desc: "Skill CD -1 Turn (Min 1)" },
+  2: { name: "Omen Armor", desc: "Boss Damage -20%" },
+  3: { name: "Infinity Edge", desc: "+40% Crit Rate (2.0x Dmg)" },
+  4: { name: "Executioner", desc: "Ultimate 1.5x Dmg when Boss HP < 30%" },
+  5: { name: "Phoenix Crest", desc: "Healing Effects +50%" }
 };
 
-let selH = 6, selB = 1, curRole = "全部";
+let selH = 6, selB = 1, curRole = "All", arenaMode = true;
 let G = {};
+
+function toggleMode() {
+  arenaMode = !arenaMode;
+  const st = document.getElementById("arenaStage");
+  const btn = document.getElementById("modeToggleBtn");
+  if (arenaMode) {
+    st.classList.remove("hidden");
+    btn.textContent = "🎬 Arena Mode";
+  } else {
+    st.classList.add("hidden");
+    btn.textContent = "⚡ Fast Text Mode";
+  }
+}
 
 function getSave() {
   try {
-    return JSON.parse(localStorage.getItem("hok_rpg_save")) || { total: 0, counts: {} };
+    return JSON.parse(localStorage.getItem("hero_arena_save")) || { total: 0, counts: {} };
   } catch (e) {
     return { total: 0, counts: {} };
   }
@@ -126,13 +173,60 @@ function recordPlay(hid) {
   const s = getSave();
   s.total = (s.total || 0) + 1;
   s.counts[hid] = (s.counts[hid] || 0) + 1;
-  try { localStorage.setItem("hok_rpg_save", JSON.stringify(s)); } catch (e) {}
+  try { localStorage.setItem("hero_arena_save", JSON.stringify(s)); } catch (e) {}
 }
 
 function getCritRate() {
   let rate = 0;
   if (hasItem(3)) rate += 0.4;
   return Math.min(1.0, rate);
+}
+
+function spawnFloat(targetId, text, color) {
+  if (!arenaMode) return;
+  const stage = document.getElementById("arenaStage");
+  const target = document.getElementById(targetId);
+  if (!stage || !target) return;
+  const el = document.createElement("div");
+  el.className = "float-num";
+  el.style.color = color || "#fbbf24";
+  el.textContent = text;
+  el.style.left = (target.offsetLeft + 6) + "px";
+  el.style.top = (target.offsetTop - 8) + "px";
+  stage.appendChild(el);
+  setTimeout(() => el.remove(), 950);
+}
+
+function playFx(type, dmgVal) {
+  if (!arenaMode) return;
+  const hs = document.getElementById("heroSprite");
+  const bs = document.getElementById("bossSprite");
+  const fx = document.getElementById("slashFx");
+  if (!hs || !bs) return;
+  if (type === "hero") {
+    hs.classList.remove("anim-dash");
+    bs.classList.remove("anim-shake");
+    fx.classList.remove("fx-active");
+    void hs.offsetWidth;
+    hs.classList.add("anim-dash");
+    if (dmgVal > 0) {
+      bs.classList.add("anim-shake");
+      fx.style.background = "radial-gradient(circle at 75% 50%, rgba(251,191,36,0.45), transparent 65%)";
+      fx.classList.add("fx-active");
+      spawnFloat("bossSprite", "-" + dmgVal, "#fbbf24");
+    }
+  } else if (type === "boss") {
+    bs.classList.remove("anim-lunge");
+    hs.classList.remove("anim-shake");
+    void bs.offsetWidth;
+    bs.classList.add("anim-lunge");
+    if (dmgVal > 0) {
+      hs.classList.add("anim-shake");
+      spawnFloat("heroSprite", "-" + dmgVal, "#f87171");
+    } else {
+      spawnFloat("heroSprite", "Immune/Dodge!", "#38bdf8");
+    }
+  }
 }
 
 function initLobby() {
@@ -156,7 +250,7 @@ function initLobby() {
   Object.keys(BOSSES).forEach(id => {
     const bo = BOSSES[id];
     const btn = document.createElement("button");
-    btn.innerHTML = "#" + id + " " + bo.name + "<br><span style='font-size:11px;font-weight:normal;color:#cbd5e1;'>HP: " + bo.hp + " | 攻: " + bo.atk + "</span>";
+    btn.innerHTML = "#" + id + " " + bo.icon + " " + bo.name + "<br><span style='font-size:11px;font-weight:normal;color:#cbd5e1;'>HP: " + bo.hp + " | ATK: " + bo.atk + "</span>";
     if (Number(id) === selB) btn.classList.add("selected");
     btn.onclick = () => {
       selB = Number(id);
@@ -173,24 +267,24 @@ function initLobby() {
 
 function refreshLobbyTop() {
   const s = getSave();
-  document.getElementById("statsTxt").textContent = "總對局: " + s.total + " 場";
+  document.getElementById("statsTxt").textContent = "Games: " + s.total;
   const rg = document.getElementById("recGrid");
   rg.innerHTML = "";
   let list = [];
   if (s.total < 10) {
-    document.getElementById("recTitle").textContent = "⭐ 新手推薦英雄（滿 10 局解鎖常用統計）";
+    document.getElementById("recTitle").textContent = "⭐ Recommended for Newbies (Play 10 games to unlock Favorites)";
     list = NEWBIE_HEROES.filter(id => HEROES[id]);
   } else {
-    document.getElementById("recTitle").textContent = "🔥 你的本命常用英雄（出戰最多）";
+    document.getElementById("recTitle").textContent = "🔥 Your Most Played Heroes";
     list = Object.keys(s.counts).map(Number).filter(id => HEROES[id]).sort((a, b) => s.counts[b] - s.counts[a]).slice(0, 4);
     if (list.length === 0) list = NEWBIE_HEROES;
   }
   list.forEach(id => {
     const h = HEROES[id];
-    const sub = s.total >= 10 && s.counts[id] ? ("出戰 " + s.counts[id] + " 場 | " + h.role) : (h.role + " | HP:" + h.hp);
+    const sub = s.total >= 10 && s.counts[id] ? ("Played " + s.counts[id] + "x | " + h.role) : (h.role + " | HP:" + h.hp);
     const btn = document.createElement("button");
     btn.style.background = "#0369a1";
-    btn.innerHTML = "#" + id + " " + h.name + "<br><span style='font-size:11px;font-weight:normal;color:#e0f2fe;'>" + sub + "</span>";
+    btn.innerHTML = "#" + id + " " + h.icon + " " + h.name + "<br><span style='font-size:11px;font-weight:normal;color:#e0f2fe;'>" + sub + "</span>";
     if (id === selH) btn.classList.add("selected");
     btn.onclick = () => { selH = id; refreshLobbyTop(); renderHeroList(); };
     rg.appendChild(btn);
@@ -204,10 +298,10 @@ function renderHeroList() {
   Object.keys(HEROES).forEach(idStr => {
     const id = Number(idStr);
     const h = HEROES[id];
-    if (curRole !== "全部" && h.role !== curRole) return;
-    if (kw && !(idStr.includes(kw) || h.name.toLowerCase().includes(kw) || h.role.includes(kw))) return;
+    if (curRole !== "All" && h.role !== curRole) return;
+    if (kw && !(idStr.includes(kw) || h.name.toLowerCase().includes(kw) || h.role.toLowerCase().includes(kw))) return;
     const btn = document.createElement("button");
-    btn.innerHTML = "#" + id + " " + h.name + " <span style='font-size:10px;color:#fbbf24;'>[" + h.role + "]</span><br><span style='font-size:11px;font-weight:normal;color:#cbd5e1;'>HP: " + h.hp + "</span>";
+    btn.innerHTML = "#" + id + " " + h.icon + " " + h.name + " <span style='font-size:10px;color:#fbbf24;'>[" + h.role + "]</span><br><span style='font-size:11px;font-weight:normal;color:#cbd5e1;'>HP: " + h.hp + "</span>";
     if (id === selH) btn.classList.add("selected");
     btn.onclick = () => { selH = id; refreshLobbyTop(); renderHeroList(); };
     hg.appendChild(btn);
@@ -239,14 +333,18 @@ function startGame() {
   document.getElementById("battleScreen").classList.remove("hidden");
   document.getElementById("endBtns").classList.add("hidden");
   document.getElementById("actCard").classList.remove("hidden");
-  document.getElementById("bossName").textContent = "👹 #" + selB + " " + bo.name;
-  document.getElementById("heroName").textContent = "🛡️ #" + selH + " " + h.name;
+  document.getElementById("bossName").textContent = "#" + selB + " " + bo.name;
+  document.getElementById("heroName").textContent = "#" + selH + " " + h.name;
+  document.getElementById("heroAvatar").textContent = h.icon;
+  document.getElementById("bossAvatar").textContent = bo.icon;
+  document.getElementById("heroStageName").textContent = h.name;
+  document.getElementById("bossStageName").textContent = bo.name;
   document.getElementById("btn0").textContent = "0. " + h.s0;
   document.getElementById("btn1").textContent = "1. " + h.s1;
   document.getElementById("btn2").textContent = "2. " + h.s2;
   document.getElementById("btn3").textContent = "3. " + h.s3;
   document.getElementById("log").innerHTML = "";
-  log("⚔️ 戰鬥開始！" + h.name + " 迎戰 " + bo.name + "！", "#38bdf8");
+  log("⚔️ Battle Start! " + h.name + " vs " + bo.name + "!", "#38bdf8");
   checkShop();
   render();
 }
@@ -256,7 +354,7 @@ function log(msg, color) {
   const d = document.createElement("div");
   d.className = "log-line";
   d.style.color = color || "#f8fafc";
-  d.textContent = "[第" + G.turn + "回合] " + msg;
+  d.textContent = "[T" + G.turn + "] " + msg;
   el.appendChild(d);
   el.scrollTop = el.scrollHeight;
 }
@@ -295,7 +393,7 @@ function renderShopBtns() {
       G.items.push(id);
       sc.classList.add("hidden");
       document.getElementById("actCard").classList.remove("hidden");
-      log("🛒 購買神裝：【#" + id + " " + it.name + "】(" + it.desc + ")", "#fbbf24");
+      log("🛒 Equipped: [#" + id + " " + it.name + "] (" + it.desc + ")", "#fbbf24");
       render();
     };
     sb.appendChild(btn);
@@ -308,7 +406,10 @@ function healHero(amt) {
   if (G.bid === 3 && G.turn > 10) amt = Math.round(amt * 0.4);
   const old = G.hHp;
   G.hHp = Math.min(G.hMax, G.hHp + amt);
-  if (G.hHp > old) log("💚 回復 " + (G.hHp - old) + " 點生命值", "#34d399");
+  if (G.hHp > old) {
+    log("💚 Healed +" + (G.hHp - old) + " HP", "#34d399");
+    spawnFloat("heroSprite", "+" + (G.hHp - old), "#34d399");
+  }
 }
 
 function act(m) {
@@ -326,48 +427,48 @@ function act(m) {
   if (G.hid === 1) {
     if (m === 0) dmg = 800;
     if (m === 1) { dmg = 2000; heal = 500; }
-    if (m === 2) { dmg = 2000; heal = 1000; b.burn = 3; log("🌀 聖盾迴旋：附加 3 回合 500 點灼燒！", "#fb923c"); }
+    if (m === 2) { dmg = 2000; heal = 1000; b.burn = 3; log("🌀 Whirlwind: Applied 3T 500 Burn!", "#fb923c"); }
     if (m === 3) { dmg = 4000 + Math.round(0.12 * (G.bMax - G.bHp)); heal = 2500; }
-    if (m !== 1 && b.nextBoost > 1) { dmg *= b.nextBoost; b.nextBoost = 1; log("✨ 觸發誓約強化（1.3x）！", "#fbbf24"); }
+    if (m !== 1 && b.nextBoost > 1) { dmg *= b.nextBoost; b.nextBoost = 1; log("✨ Oath Boost triggered (1.3x)!", "#fbbf24"); }
     if (m === 1) b.nextBoost = 1.3;
   } else if (G.hid === 2) {
     if (m === 0) { dmg = b.empA ? 1200 : 700; if (b.empA) { heal = 500; if (G.cd3 > 0) G.cd3--; } b.empA = false; }
     if (m === 1) { dmg = 1500; b.empA = true; }
-    if (m === 2) { b.stealth = 5; log("🌫️ 進入暗影潛行狀態！", "#94a3b8"); }
+    if (m === 2) { b.stealth = 5; log("🌫️ Entered Phantom Veil stealth!", "#94a3b8"); }
     if (m === 3) { dmg = 5000 + Math.round(0.05 * G.bMax); heal = 2000; invulnThisTurn = true; }
   } else if (G.hid === 3) {
     if (m === 0) dmg = 400;
     if (m === 1) { dmg = 750; heal = 1000; }
     if (m === 2) dmg = 2000;
-    if (m === 3) { heal = 4500; b.regen = 3; log("🔥 熱血狂湧啟動（3回合巨額回血+1.2x傷）！", "#f59e0b"); }
+    if (m === 3) { heal = 4500; b.regen = 3; log("🔥 Berserk Blood active (3T Mega Regen + 1.2x Dmg)!", "#f59e0b"); }
     if (b.regen > 0 && m !== 3) dmg *= 1.2;
   } else if (G.hid === 4) {
     if (m === 0) { dmg = b.empA ? (2500 + Math.round(0.03 * G.bMax)) : 1800; b.empA = false; if (G.cd1 > 0) G.cd1--; if (G.cd2 > 0) G.cd2--; }
-    if (m === 1) { dmg = 500; invulnThisTurn = true; b.empA = true; log("🤸 翻滾突襲：本回合無敵免疫傷害 + 強化下次普攻！", "#38bdf8"); }
-    if (m === 2) { dmg = 500; b.dr = Math.max(b.dr, 0.2); b.drT = Math.max(b.drT, 1); log("💣 紅蓮爆彈：獲得本回合 20% 減傷！", "#38bdf8"); }
-    if (m === 3) { dmg = 3000; heal = 2000; if (Math.random() < 0.6) { dmg *= 1.8; log("💥 究極弩炮重砲暴擊（1.8x）！", "#fbbf24"); } }
+    if (m === 1) { dmg = 500; invulnThisTurn = true; b.empA = true; log("🤸 Tumble Shot: Invulnerable this turn + Empowered Basic Atk!", "#38bdf8"); }
+    if (m === 2) { dmg = 500; b.dr = Math.max(b.dr, 0.2); b.drT = Math.max(b.drT, 1); log("💣 Crimson Bomb: +20% Damage Reduction this turn!", "#38bdf8"); }
+    if (m === 3) { dmg = 3000; heal = 2000; if (Math.random() < 0.6) { dmg *= 1.8; log("💥 Mega Cannon Heavy Crit (1.8x)!", "#fbbf24"); } }
   } else if (G.hid === 5) {
     if (m === 0) { dmg = 750 + (b.fuzi * 750); }
-    if (m === 1) { b.stun = true; log("🪢 聖人訓誡：Boss 暈眩 1 回合！", "#fbbf24"); }
-    if (m === 2) { b.dr2 = 1; log("🛡️ 舉一反三：獲得本回合 30% 減傷！", "#38bdf8"); }
-    if (m === 3) { b.stun = true; b.dr3 = 3; log("🏮 聖人之威：Boss 暈眩 + 3回合 50% 減傷！", "#fbbf24"); }
+    if (m === 1) { b.stun = true; log("🪢 Sage Bind: Boss stunned for 1 turn!", "#fbbf24"); }
+    if (m === 2) { b.dr2 = 1; log("🛡️ Iron Stance: +30% Damage Reduction this turn!", "#38bdf8"); }
+    if (m === 3) { b.stun = true; b.dr3 = 3; log("🏮 Sage Wrath: Boss stunned + 3T 50% Damage Reduction!", "#fbbf24"); }
     if (b.fuzi < 3) {
       b.fuzi++;
       if (b.fuzi === 3) {
         b.fuziT = 5;
-        log("🔥 訓誡值儲滿 3/3 層！進入 5 回合聖人狂熱（普攻+2250傷 / 45%免傷）！", "#fbbf24");
+        log("🔥 Max 3/3 Stacks! Entered 5T Sage Frenzy (+2250 Atk / 45% DR)!", "#fbbf24");
       } else {
-        log("⚡ 訓誡值 " + b.fuzi + "/3 層（普攻+" + (b.fuzi * 750) + "傷 / 常駐" + (b.fuzi * 15) + "%免傷）", "#38bdf8");
+        log("⚡ Sage Stacks " + b.fuzi + "/3 (+" + (b.fuzi * 750) + " Atk / " + (b.fuzi * 15) + "% DR)", "#38bdf8");
       }
     }
   } else if (G.hid === 6) {
     if (m === 0) {
       if (b.empA && b.empLv > 0) {
-        const pct = [0, 0.04, 0.05, 0.06][b.empLv];
-        const eGain = [0, 0.5, 1.0, 1.5][b.empLv];
+        const pct = new Array(0, 0.04, 0.05, 0.06)[b.empLv];
+        const eGain = new Array(0, 0.5, 1.0, 1.5)[b.empLv];
         dmg = 1250 + Math.round(pct * G.bMax);
         b.lbEnergy = Math.min(5, Number(((b.lbEnergy || 0) + eGain).toFixed(1)));
-        log("⚡ 第" + b.empLv + "段劍氣強A：附加 " + Math.round(pct * 100) + "% Boss總血量，獲得 +" + eGain + " 劍氣（目前 " + b.lbEnergy + "/5）！", "#38bdf8");
+        log("⚡ Tier " + b.empLv + " Sword Qi Atk: +" + Math.round(pct * 100) + "% Boss Max HP, +" + eGain + " Qi (" + b.lbEnergy + "/5)!", "#38bdf8");
         b.empA = false; b.empLv = 0; b.empLs = true;
       } else {
         dmg = 1250; b.empLs = false;
@@ -378,16 +479,16 @@ function act(m) {
       b.s1Streak = (b.s1Streak || 0) + 1; b.empLv = b.s1Streak;
       if (b.s1Streak < 3) {
         G.cd1 = 0; b.s1LastTurn = G.turn;
-        log("🍶 將進酒第 " + b.s1Streak + "/3 段：獲得 1500 護盾 + 第" + b.s1Streak + "段強化普攻！", "#38bdf8");
+        log("🍶 Drunken Dash " + b.s1Streak + "/3: +1500 Shield + Tier " + b.s1Streak + " Empowered Atk!", "#38bdf8");
       } else {
         b.s1Streak = 0; b.s1LastTurn = 0;
-        log("🍶 將進酒三段位移完畢（獲得 1500 護盾 + 第3段強A），進入 3 回合冷卻！", "#94a3b8");
+        log("🍶 Drunken Dash 3-hit combo complete (+1500 Shield + Tier 3 Emp Atk), 3T CD!", "#94a3b8");
       }
     }
     if (m === 2) {
       dmg = 1000; invulnThisTurn = true; b.allBoost = 2;
       b.lbEnergy = Math.min(5, Number(((b.lbEnergy || 0) + 1.0).toFixed(1)));
-      log("🖌️ 神來之筆：本回合無敵 + 下回合全傷害 1.3x + 獲得 1 劍氣（目前 " + b.lbEnergy + "/5）！", "#38bdf8");
+      log("🖌️ Ink Circle: Invulnerable this turn + Next turn 1.3x Dmg + 1 Qi (" + b.lbEnergy + "/5)!", "#38bdf8");
     }
     if (m === 3) {
       b.lbEnergy = Math.min(5, Number(((b.lbEnergy || 0) + 1.0).toFixed(1)));
@@ -395,17 +496,17 @@ function act(m) {
       if (e >= 5) {
         dmg = 6000 + Math.round(0.20 * G.bMax) + Math.round(0.30 * (G.bMax - G.bHp));
         G.cd3 = getCd(3);
-        log("⚔️ 滿層 5/5 劍氣・青蓮劍歌奧義！6000 + 20%總血 + 30%斬殺（冷卻縮短為 3 回合）！", "#fbbf24");
+        log("⚔️ MAX 5/5 QI - LOTUS BLADE NUKE! 6000 + 20% Max HP + 30% Exec (CD reduced to 3T)!", "#fbbf24");
       } else {
         const tier = Math.max(1, Math.floor(e));
         dmg = tier * 1000;
-        log("⚔️ 青蓮劍歌（消耗 " + e + "/5 劍氣，造成 " + dmg + " 點傷害，進入 6 回合冷卻）", "#94a3b8");
+        log("⚔️ Lotus Blade (Used " + e + "/5 Qi, dealt " + dmg + " dmg, 6T CD)", "#94a3b8");
       }
       b.lbEnergy = 0; invulnThisTurn = true;
     }
     if (b.allBoost > 0 && m !== 2) {
       dmg *= 1.3; b.allBoost = 0;
-      log("✨ 神來之筆劍陣增幅觸發，本回合傷害乘以 1.3x！", "#fbbf24");
+      log("✨ Ink Circle aura triggered: 1.3x damage this turn!", "#fbbf24");
     }
   } else if (G.hid === 7) {
     if (b.lbSweep) {
@@ -414,7 +515,8 @@ function act(m) {
       G.bHp = Math.max(0, G.bHp - sweepDmg);
       let sweepLs = Math.round(sweepDmg * (G.bid === 3 && G.turn > 10 ? 0.4 : 1));
       G.hHp = Math.min(G.hMax, G.hHp + sweepLs);
-      log("🔱 魔神橫掃觸發！造成 18% Boss總血量（" + sweepDmg + " 點）真傷並 100% 吸血回復 " + sweepLs + " HP！", "#fbbf24");
+      log("🔱 Demon Sweep! Dealt 18% Boss Max HP (" + sweepDmg + ") True Dmg & 100% Lifesteal +" + sweepLs + " HP!", "#fbbf24");
+      playFx("hero", sweepDmg);
     }
     if (m === 0) {
       let isEmp = (b.lbStacks > 0 || b.lbUltBuff > 0);
@@ -424,7 +526,7 @@ function act(m) {
         b.lbLsRate = 1.0;
         if (b.lbStacks > 0 && b.lbUltBuff > 0 && G.cd3 > 0) {
           G.cd3 = Math.max(0, G.cd3 - 1);
-          log("⚡ 魔神雙重附魔共鳴：大招冷卻減少 1 回合！", "#fbbf24");
+          log("⚡ Dual Enchant Resonance: Ultimate CD -1 Turn!", "#fbbf24");
         }
         if (b.lbStacks > 0) b.lbStacks--;
       } else {
@@ -436,12 +538,12 @@ function act(m) {
       dmg = 1800 + Math.round(0.04 * G.bMax);
       trueDmg = true;
       b.lbStacks = 3;
-      log("🔱 方天畫斬：劈出真實傷害並獲得 3 層附魔強化普攻！", "#f43f5e");
+      log("🔱 Halberd Cleave: True Damage + 3 Enchanted Basic Attacks!", "#f43f5e");
     }
     if (m === 2) {
       G.shield += 3000;
       heal = 1000;
-      log("🐺 貪狼之握：獲得 3000 點護盾並回復 1000 生命值！", "#34d399");
+      log("🐺 Soul Grasp: +3000 Shield & +1000 HP!", "#34d399");
     }
     if (m === 3) {
       dmg = 3000;
@@ -449,61 +551,63 @@ function act(m) {
       b.invuln = 2;
       b.lbSweep = true;
       b.lbUltBuff = 5;
-      log("👹 魔神降世：連續 2 回合無敵 + 下回合 18%總血橫掃吸血 + 5回合全普攻附魔！", "#f43f5e");
+      log("👹 Demon Descent: 2T Invuln + Next Turn 18% Sweep + 5T Enchanted Attacks!", "#f43f5e");
     }
   }
-
   if (dmg > 0) {
     let critRate = getCritRate();
     if (critRate > 0 && Math.random() < critRate) {
       dmg *= 2.0;
-      log("💥 暴擊觸發（2.0x，當前暴擊率 " + Math.round(critRate * 100) + "%）！", "#fbbf24");
+      log("💥 Critical Hit! (2.0x, Crit Rate " + Math.round(critRate * 100) + "%)", "#fbbf24");
     }
-    if (hasItem(4) && m === 3 && G.bHp < G.bMax * 0.3) { dmg *= 1.5; log("🗡️ 破軍殘血斬殺觸發，終極大招 1.5x！", "#f43f5e"); }
+    if (hasItem(4) && m === 3 && G.bHp < G.bMax * 0.3) { dmg *= 1.5; log("🗡️ Executioner triggered: Ultimate 1.5x!", "#f43f5e"); }
     dmg = Math.round(dmg);
     G.bHp = Math.max(0, G.bHp - dmg);
-    log("⚔️ 造成 " + dmg + (trueDmg ? " 點真實傷害" : " 點傷害"), "#60a5fa");
+    log("⚔️ Dealt " + dmg + (trueDmg ? " True Damage" : " Damage"), "#60a5fa");
+    playFx("hero", dmg);
     if (G.hid === 7 && m === 0 && b.lbLsRate > 0) {
       let ls = Math.round(dmg * b.lbLsRate * (G.bid === 3 && G.turn > 10 ? 0.4 : 1));
       G.hHp = Math.min(G.hMax, G.hHp + ls);
-      log("🩸 戰神吸血（" + Math.round(b.lbLsRate * 100) + "%）回復 " + ls + " HP", "#34d399");
+      log("🩸 Warlord Lifesteal (" + Math.round(b.lbLsRate * 100) + "%) +" + ls + " HP", "#34d399");
     }
     if (G.hid === 4 && (m === 0 || m === 3)) {
       let ls4 = Math.round(dmg * 0.5 * (G.bid === 3 && G.turn > 10 ? 0.4 : 1));
       G.hHp = Math.min(G.hMax, G.hHp + ls4);
-      log("🩸 射手吸血回復 " + ls4 + " HP", "#34d399");
+      log("🩸 Valkyrie Lifesteal +" + ls4 + " HP", "#34d399");
     }
     if (G.hid === 6 && m === 0 && b.empLs) {
       b.empLs = false;
       let ls6 = Math.round(dmg * 0.5 * (G.bid === 3 && G.turn > 10 ? 0.4 : 1));
       G.hHp = Math.min(G.hMax, G.hHp + ls6);
-      log("🩸 劍氣強A吸血回復 " + ls6 + " HP", "#34d399");
+      log("🩸 Sword Qi Lifesteal +" + ls6 + " HP", "#34d399");
     }
+  } else {
+    playFx("hero", 0);
   }
   healHero(heal);
 
   if (b.burn > 0) {
     G.bHp = Math.max(0, G.bHp - 500);
     b.burn--;
-    log("🔥 聖盾灼燒造成 500 點傷害（剩餘 " + b.burn + " 回合）", "#fb923c");
+    log("🔥 Whirlwind Burn dealt 500 dmg (" + b.burn + "T left)", "#fb923c");
   }
   if (b.regen > 0) { healHero(1500); b.regen--; }
 
-  if (G.bHp <= 0) { G.bHp = 0; G.over = true; log("🏆 勝利！成功擊敗 " + BOSSES[G.bid].name + "！", "#34d399"); render(); return; }
+  if (G.bHp <= 0) { G.bHp = 0; G.over = true; log("🏆 VICTORY! Defeated " + BOSSES[G.bid].name + "!", "#34d399"); render(); return; }
 
   let bDmg = G.bAtk * (G.turn > 10 ? Math.pow(1.3, G.turn - 10) : 1);
   if (G.bid < 3 && G.bHp <= G.bMax * 0.2) {
     bDmg *= 1.5;
     G.bHp = Math.min(G.bMax, G.bHp + (G.bid === 1 ? 1000 : 1500));
-    log("💢 " + BOSSES[G.bid].name + " 觸發 20% 絕境狂暴（傷害1.5x + 回血）！", "#f43f5e");
+    log("💢 " + BOSSES[G.bid].name + " Enraged below 20% HP (1.5x ATK + Heal)!", "#f43f5e");
   } else if (G.bid === 3 && G.bHp <= G.bMax * 0.5) {
     bDmg *= 1.1;
     G.bHp = Math.min(G.bMax, G.bHp + 2000);
-    log("🐉 風暴龍王半血覺醒（傷害1.1x + 回2000血）！", "#f43f5e");
+    log("🐉 Storm Dragon Awakened below 50% HP (1.1x ATK + 2000 Heal)!", "#f43f5e");
   }
 
-  if (b.stun) { bDmg = 0; b.stun = false; log("💫 Boss 處於暈眩狀態，無法行動！", "#fbbf24"); }
-  else if (invulnThisTurn || b.invuln > 0) { bDmg = 0; log("🛡️ 處於無敵狀態，完全免疫 Boss 攻擊！", "#38bdf8"); }
+  if (b.stun) { bDmg = 0; b.stun = false; log("💫 Boss is stunned and cannot attack!", "#fbbf24"); }
+  else if (invulnThisTurn || b.invuln > 0) { bDmg = 0; log("🛡️ Invulnerable! Completely dodged Boss attack!", "#38bdf8"); }
   else if (b.stealth > 0) {
     let chance = 0.45;
     if (b.stealth === 5) chance = 0.90;
@@ -511,9 +615,8 @@ function act(m) {
     else if (b.stealth === 3) chance = 0.60;
     else if (b.stealth === 2) chance = 0.50;
     b.stealth--;
-    if (Math.random() < chance) { bDmg = 0; log("🌫️ 暗影潛行閃避成功（" + Math.round(chance * 100) + "%）！", "#94a3b8"); }
+    if (Math.random() < chance) { bDmg = 0; log("🌫️ Phantom Veil dodged attack (" + Math.round(chance * 100) + "%)!", "#94a3b8"); }
   }
-
   if (bDmg > 0) {
     let totalDr = (b.drT > 0 ? b.dr : 0) + (b.dr2 > 0 ? 0.3 : 0) + (b.dr3 > 0 ? 0.5 : 0) + (G.hid === 5 ? (b.fuzi || 0) * 0.15 : 0) + (hasItem(2) ? 0.2 : 0);
     if (totalDr > 1.0) {
@@ -522,27 +625,32 @@ function act(m) {
       bDmg = 0;
       G.bHp = Math.max(0, G.bHp - refDmg);
       b.reflectActive = true;
-      log("🪞 免傷突破 100%！免疫傷害並反傷 " + refDmg + " 點（" + Math.round(refRate * 100) + "%）！", "#fbbf24");
+      log("🪞 DR > 100%! Blocked damage & reflected " + refDmg + " (" + Math.round(refRate * 100) + "%)!", "#fbbf24");
+      playFx("hero", refDmg);
     } else {
       if (totalDr > 0) bDmg *= Math.max(0, 1 - totalDr);
       if (G.hid === 5 && b.reflectActive) {
         b.reflectActive = false;
         let medDmg = Math.round(0.1 * G.bMax);
         G.bHp = Math.max(0, G.bHp - medDmg);
-        log("💊 反傷狀態結束，凝結丹藥立即引爆！造成 Boss 最大生命值 10%（" + medDmg + " 點）真傷！", "#34d399");
+        log("💊 Reflect ended! Elixir exploded for 10% Boss Max HP (" + medDmg + ") True Dmg!", "#34d399");
+        playFx("hero", medDmg);
       }
     }
     bDmg = Math.round(bDmg);
     if (G.shield > 0) {
       const abs = Math.min(G.shield, bDmg);
       G.shield -= abs; bDmg -= abs;
-      log("🛡️ 護盾吸收了 " + abs + " 傷害！", "#38bdf8");
+      log("🛡️ Shield absorbed " + abs + " damage!", "#38bdf8");
     }
     G.hHp -= bDmg;
-    if (bDmg > 0) log("👹 " + BOSSES[G.bid].name + " 攻擊造成 " + bDmg + " 點傷害！", "#f87171");
+    playFx("boss", bDmg);
+    if (bDmg > 0) log("👹 " + BOSSES[G.bid].name + " attacked for " + bDmg + " damage!", "#f87171");
+  } else {
+    playFx("boss", 0);
   }
 
-  if (G.bHp <= 0) { G.bHp = 0; G.over = true; log("🏆 勝利！成功擊敗 " + BOSSES[G.bid].name + "！", "#34d399"); render(); return; }
+  if (G.bHp <= 0) { G.bHp = 0; G.over = true; log("🏆 VICTORY! Defeated " + BOSSES[G.bid].name + "!", "#34d399"); render(); return; }
 
   if (b.invuln > 0) b.invuln--;
   if (b.drT > 0) { b.drT--; if (b.drT === 0) b.dr = 0; }
@@ -552,38 +660,44 @@ function act(m) {
     b.fuziT--;
     if (b.fuziT === 0) {
       b.fuzi = 0;
-      log("⏳ 5 回合聖人狂熱結束，訓誡值重置為 0/3 層！", "#94a3b8");
+      log("⏳ 5T Sage Frenzy ended, stacks reset to 0/3!", "#94a3b8");
     }
   }
   if (G.hid === 6 && b.s1Streak > 0 && G.turn - b.s1LastTurn >= 2) {
     b.s1Streak = 0;
     b.s1LastTurn = 0;
     G.cd1 = getCd(4);
-    log("⏳ 將進酒超過 2 回合未施放，影子消失受到懲罰進入 4 回合冷卻！", "#f87171");
+    log("⏳ Drunken Dash timed out (>2T)! Penalty 4T CD applied!", "#f87171");
   }
   if (G.hid === 6 && b.allBoost > 0) b.allBoost--;
   if (G.hid === 7 && b.lbUltBuff > 0) b.lbUltBuff--;
 
-  if (G.hHp <= 0) { G.hHp = 0; G.over = true; log("💀 戰敗！你已陣亡...", "#ef4444"); render(); return; }
+  if (G.hHp <= 0) { G.hHp = 0; G.over = true; log("💀 DEFEAT! You have fallen...", "#ef4444"); render(); return; }
 
   if (G.cd1 > 0) G.cd1--;
   if (G.cd2 > 0) G.cd2--;
   if (G.cd3 > 0) G.cd3--;
   G.turn++;
-  if (G.bid === 3 && G.turn === 11) log("⚠️ 警告：風暴龍王開啟降療60%光環，進入狂暴！", "#f43f5e");
+  if (G.bid === 3 && G.turn === 11) log("⚠️ WARNING: Storm Dragon activated 60% Anti-Heal Aura & Enraged!", "#f43f5e");
   checkShop();
   render();
 }
 
 function render() {
-  document.getElementById("turnTxt").textContent = "第 " + G.turn + " 回合";
-  document.getElementById("itemsTxt").textContent = "神裝: " + (G.items.length ? G.items.map(id => "#" + id + ITEMS[id].name).join("+") : "無");
+  document.getElementById("turnTxt").textContent = "Turn " + G.turn;
+  document.getElementById("itemsTxt").textContent = "Items: " + (G.items.length ? G.items.map(id => "#" + id + " " + ITEMS[id].name).join("+") : "None");
   document.getElementById("bossHpTxt").textContent = G.bHp + " / " + G.bMax;
   document.getElementById("bossBar").style.width = Math.max(0, (G.bHp / G.bMax) * 100) + "%";
-  document.getElementById("heroHpTxt").textContent = G.hHp + " / " + G.hMax + (G.shield > 0 ? " (盾:" + G.shield + ")" : "");
+  document.getElementById("heroHpTxt").textContent = G.hHp + " / " + G.hMax + (G.shield > 0 ? " (Shield:" + G.shield + ")" : "");
   document.getElementById("heroBar").style.width = Math.max(0, (G.hHp / G.hMax) * 100) + "%";
 
   const h = HEROES[G.hid], b = G.buff;
+  const av = document.getElementById("heroAvatar");
+  if (av) {
+    av.classList.toggle("invuln-ring", b.invuln > 0);
+    av.classList.toggle("shield-ring", G.shield > 0 && b.invuln <= 0);
+  }
+
   document.getElementById("btn1").disabled = G.cd1 > 0 || G.over;
   document.getElementById("btn2").disabled = G.cd2 > 0 || G.over;
   document.getElementById("btn3").disabled = G.cd3 > 0 || G.over;
@@ -593,21 +707,21 @@ function render() {
   document.getElementById("btn3").textContent = "3. " + h.s3 + (G.cd3 > 0 ? " [CD:" + G.cd3 + "]" : "");
 
   const tags = [];
-  if (b.burn > 0) tags.push("灼燒:" + b.burn + "回");
-  if (b.invuln > 0) tags.push("無敵:" + b.invuln + "回");
-  if (b.stealth > 0) tags.push("潛行:" + b.stealth + "回");
-  if (b.regen > 0) tags.push("狂血:" + b.regen + "回");
-  if (b.empA) tags.push("強化普攻就緒");
-  if (G.hid === 5) tags.push("訓誡:" + b.fuzi + "/3(" + b.fuziT + "回)");
+  if (b.burn > 0) tags.push("Burn:" + b.burn + "T");
+  if (b.invuln > 0) tags.push("Invuln:" + b.invuln + "T");
+  if (b.stealth > 0) tags.push("Stealth:" + b.stealth + "T");
+  if (b.regen > 0) tags.push("Regen:" + b.regen + "T");
+  if (b.empA) tags.push("Emp Atk Ready");
+  if (G.hid === 5) tags.push("Stacks:" + b.fuzi + "/3(" + b.fuziT + "T)");
   if (G.hid === 6) {
-    tags.push("劍氣:" + (b.lbEnergy || 0) + "/5");
-    if (b.s1Streak > 0) tags.push("將進酒:" + b.s1Streak + "/3");
-    if (b.allBoost > 0) tags.push("下回1.3x");
+    tags.push("Sword Qi:" + (b.lbEnergy || 0) + "/5");
+    if (b.s1Streak > 0) tags.push("Dash:" + b.s1Streak + "/3");
+    if (b.allBoost > 0) tags.push("Next 1.3x");
   }
   if (G.hid === 7) {
-    if (b.lbStacks > 0) tags.push("方天強A:" + b.lbStacks + "層");
-    if (b.lbUltBuff > 0) tags.push("魔神附魔:" + b.lbUltBuff + "回");
-    if (b.lbSweep) tags.push("下回18%橫掃");
+    if (b.lbStacks > 0) tags.push("Emp Atk:" + b.lbStacks);
+    if (b.lbUltBuff > 0) tags.push("Demon Ench:" + b.lbUltBuff + "T");
+    if (b.lbSweep) tags.push("Next 18% Sweep");
   }
   document.getElementById("heroTags").innerHTML = tags.map(t => "<span class='badge'>" + t + "</span>").join("");
 
