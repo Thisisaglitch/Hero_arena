@@ -1,166 +1,59 @@
-       <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Hero_arena S1: 3D Open World</title>
-<canvas id="world3dCanvas" style="position:fixed;inset:0;width:100%;height:100%;z-index:1;"></canvas>
-<script>
-// 100% 離線內建 3D 透視投影引擎（完美相容現有 3D 翡翠森林代碼，永遠不受網路阻擋！）
-window.THREE = {
-  Color: function(hex) { this.hex = hex; },
-  FogExp2: function(hex, d) { this.hex = hex; this.d = d; },
-  Vector3: function(x, y, z) {
-    this.x = x || 0; this.y = y || 0; this.z = z || 0;
-    this.set = function(nx, ny, nz) { this.x = nx; this.y = ny; this.z = nz; return this; };
-    this.lerp = function(v, a) { this.x += (v.x - this.x) * a; this.y += (v.y - this.y) * a; this.z += (v.z - this.z) * a; return this; };
-    this.addScalar = function(s) { this.x += s; this.y += s; this.z += s; return this; };
-  },
-  Scene: function() {
-    this.children = [];
-    this.add = function() { for (let a of arguments) this.children.push(a); };
-    this.remove = function(o) { const i = this.children.indexOf(o); if (i !== -1) this.children.splice(i, 1); };
-  },
-  PerspectiveCamera: function() {
-    this.position = new THREE.Vector3(0, 18, 24);
-    this.target = new THREE.Vector3(0, 2, 0);
-    this.lookAt = function(x, y, z) { this.target.set(x, y, z); };
-  },
-  HemisphereLight: function() {},
-  DirectionalLight: function() { this.position = new THREE.Vector3(); },
-  MeshLambertMaterial: function(o) { this.color = { setHex: h => { this.hex = h; } }; this.hex = (o && o.color) || 0x22c55e; },
-  MeshBasicMaterial: function(o) { this.color = { setHex: h => { this.hex = h; } }; this.hex = (o && o.color) || 0xfde047; this.wireframe = o && o.wireframe; },
-  PlaneGeometry: function() { this.attributes = { position: { count: 0, getX: () => 0, getZ: () => 0, setY: () => {} } }; this.rotateX = () => {}; this.setAttribute = () => {}; this.computeVertexNormals = () => {}; },
-  CircleGeometry: function(r) { this.kind = "lake"; this.r = r; },
-  CylinderGeometry: function(rt, rb, h) { this.kind = "cyl"; this.r = rb; this.h = h; },
-  DodecahedronGeometry: function(r) { this.kind = "orb"; this.r = r; },
-  ConeGeometry: function(r, h) { this.kind = "cone"; this.r = r; this.h = h; },
-  SphereGeometry: function(r) { this.kind = "orb"; this.r = r; },
-  BoxGeometry: function(w, h, d) { this.kind = "box"; this.w = w; this.h = h; this.d = d; },
-  TorusGeometry: function(r) { this.kind = "ring"; this.r = r; },
-  Float32BufferAttribute: function() {},
-  Group: function() {
-    this.children = []; this.position = new THREE.Vector3(); this.rotation = { x: 0, y: 0, z: 0 }; this.scale = new THREE.Vector3(1, 1, 1); this.visible = true;
-    this.add = function() { for (let a of arguments) this.children.push(a); };
-  },
-    Mesh: function(geo, mat) {
-    this.children = []; this.geo = geo; this.mat = mat; this.material = mat;
-
-  },
-       WebGLRenderer: function() {
-    const c = document.getElementById("world3dCanvas");
-    const ctx = c.getContext("2d");
-    this.domElement = c;
-    this.setPixelRatio = function() {};
-    this.setSize = function() { c.width = window.innerWidth; c.height = window.innerHeight; };
-    this.setSize();
-    window.addEventListener("resize", () => this.setSize());
-
-    this.render = function(sc, cam) {
-      const W = c.width, H = c.height;
-      // 1. 晨光翡翠森林天空 + 遠處高山與碧藍湖泊透視背景
-      const sky = ctx.createLinearGradient(0, 0, 0, H * 0.45);
-      sky.addColorStop(0, "#0284c7"); sky.addColorStop(0.6, "#7dd3fc"); sky.addColorStop(1, "#fef9c3");
-      ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H * 0.45);
-
-      const grass = ctx.createLinearGradient(0, H * 0.42, 0, H);
-      grass.addColorStop(0, "#15803d"); grass.addColorStop(0.5, "#16a34a"); grass.addColorStop(1, "#064e3b");
-      ctx.fillStyle = grass; ctx.fillRect(0, H * 0.42, W, H * 0.58);
-
-      // 2. 收集場景裡所有 3D 物體並按遠近深度排序 (Painter's Algorithm)
-      const list = [];
-      function collect(obj, ox, oy, oz) {
-        if (!obj || obj.visible === false) return;
-        const wx = ox + obj.position.x, wy = oy + obj.position.y, wz = oz + obj.position.z;
-        if (obj.children && obj.children.length) {
-          for (let ch of obj.children) collect(ch, wx, wy, wz);
-        } else if (obj.geo) {
-          const dz = (cam.target.z - wz) + 22;
-          if (dz > 1 && dz < 220) list.push({ obj: obj, wx: wx, wy: wy, wz: wz, dz: dz });
-        }
-      }
-      for (let root of sc.children) collect(root, 0, 0, 0);
-      list.sort((a, b) => b.dz - a.dz);
-
-      // 3. 3D 透視投影繪製每一棵樹、寶箱、怪獸、英雄與滑翔翼
-      for (let item of list) {
-        const { obj, wx, wy, dz } = item;
-        const scale = (H * 0.85) / dz;
-        const sx = W * 0.5 + (wx - cam.target.x) * scale;
-        const sy = H * 0.62 - (wy - cam.target.y) * scale + (dz - 22) * (H * 0.008);
-        const col = "#" + (obj.mat.hex || 0x22c55e).toString(16).padStart(6, "0");
-
-        ctx.save();
-        ctx.fillStyle = col;
-        if (obj.geo.kind === "lake") {
-          ctx.globalAlpha = 0.78;
-          ctx.beginPath(); ctx.ellipse(sx, sy, obj.geo.r * scale, obj.geo.r * scale * 0.45, 0, 0, Math.PI * 2); ctx.fill();
-        } else if (obj.geo.kind === "cone") {
-          const r = obj.geo.r * scale, h = obj.geo.h * scale;
-          ctx.beginPath(); ctx.moveTo(sx, sy - h * 0.5); ctx.lineTo(sx - r, sy + h * 0.5); ctx.lineTo(sx + r, sy + h * 0.5); ctx.closePath(); ctx.fill();
-        } else {
-          const r = Math.max(4, ((obj.geo.r || obj.geo.w || 1) * 0.65) * scale);
-          ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = "rgba(0,0,0,0.35)"; ctx.lineWidth = 1.5; ctx.stroke();
-        }
-        ctx.restore();
-      }
-    };
-  }
-};
-</script>
+<title>Hero_arena S1: 3D Emerald Forest</title>
 <style>
-  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; font-family: system-ui, -apple-system, sans-serif; }
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #040914; color: #f8fafc; overflow: hidden; }
-  canvas { display: block; width: 100%; height: 100%; }
   .hidden { display: none !important; }
 
   /* 1. 晨光翡翠森林史詩開場封面 */
-  #titleScreen { position: fixed; inset: 0; background: linear-gradient(180deg, #0ea5e9 0%, #38bdf8 36%, #bae6fd 65%, #15803d 84%, #064e3b 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 50; padding: 20px; text-align: center; }
-  .title-sun { position: absolute; width: 280px; height: 280px; border-radius: 50%; background: radial-gradient(circle, #ffffff 0%, #fef08a 45%, rgba(254,240,138,0) 75%); top: 14%; left: 50%; transform: translateX(-50%); pointer-events: none; }
-  .title-emblem { position: relative; z-index: 2; font-size: 11px; font-weight: 900; letter-spacing: 4px; color: #fef08a; border: 1.5px solid #fde047; padding: 5px 16px; border-radius: 99px; background: rgba(6,78,59,0.75); margin-bottom: 10px; }
+  #titleScreen { position: fixed; inset: 0; background: linear-gradient(180deg, #0284c7 0%, #38bdf8 38%, #bae6fd 65%, #15803d 84%, #064e3b 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 50; padding: 20px; text-align: center; }
+  .title-sun { position: absolute; width: 250px; height: 250px; border-radius: 50%; background: radial-gradient(circle, #ffffff 0%, #fef08a 48%, rgba(254,240,138,0) 75%); top: 14%; left: 50%; transform: translateX(-50%); pointer-events: none; }
+  .title-emblem { position: relative; z-index: 2; font-size: 11px; font-weight: 900; letter-spacing: 4px; color: #fef08a; border: 1.5px solid #fde047; padding: 5px 16px; border-radius: 99px; background: rgba(6,78,59,0.78); margin-bottom: 10px; }
   .main-logo { position: relative; z-index: 2; font-size: 46px; font-weight: 900; font-style: italic; letter-spacing: 3px; margin: 0; background: linear-gradient(180deg, #ffffff 0%, #fef08a 40%, #f59e0b 85%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 5px 14px rgba(0,0,0,0.65)); }
-  .season-tag { position: relative; z-index: 2; font-size: 14px; font-weight: 900; letter-spacing: 4px; color: #fff; margin-top: 6px; text-shadow: 0 2px 6px rgba(0,0,0,0.8); }
-  .press-btn { position: relative; z-index: 2; margin-top: 34px; padding: 15px 44px; font-size: 19px; font-weight: 900; letter-spacing: 2px; font-style: italic; color: #1c1917; background: linear-gradient(180deg, #fef9c3, #facc15 60%, #d97706); border: 3px solid #fff; border-radius: 99px; box-shadow: 0 8px 24px rgba(0,0,0,0.5); cursor: pointer; }
+  .season-tag { position: relative; z-index: 2; font-size: 14px; font-weight: 900; letter-spacing: 4px; color: #fff; margin-top: 6px; text-shadow: 0 2px 6px rgba(0,0,0,0.85); }
+  .press-btn { position: relative; z-index: 2; margin-top: 34px; padding: 16px 46px; font-size: 20px; font-weight: 900; letter-spacing: 2px; font-style: italic; color: #1c1917; background: linear-gradient(180deg, #fef9c3, #facc15 60%, #d97706); border: 3px solid #fff; border-radius: 99px; box-shadow: 0 8px 24px rgba(0,0,0,0.55); cursor: pointer; }
 
-  /* 2. 小隊編組與碎片解鎖大廳 */
-  #lobbyScreen { position: fixed; inset: 0; background: radial-gradient(circle at 50% 10%, #064e3b 0%, #090d16 72%); display: flex; flex-direction: column; padding: 12px; overflow-y: auto; z-index: 40; }
+  /* 2. 4人冒險小隊編組與碎片永久解鎖大廳 */
+  #lobbyScreen { position: fixed; inset: 0; background: radial-gradient(circle at 50% 10%, #064e3b 0%, #090d16 74%); display: flex; flex-direction: column; padding: 12px 12px 84px 12px; overflow-y: auto; z-index: 40; }
   .top-bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(251,191,36,0.3); padding-bottom: 8px; margin-bottom: 8px; }
-  .shard-pill { background: rgba(15,23,42,0.9); border: 1.5px solid #38bdf8; color: #7dd3fc; padding: 4px 12px; border-radius: 99px; font-size: 12px; font-weight: 900; }
-  .party-strip { display: flex; gap: 6px; background: rgba(15,23,42,0.8); border: 1.5px solid #fbbf24; border-radius: 10px; padding: 6px; margin-bottom: 10px; align-items: center; }
-  .party-slot { flex: 1; background: #1e293b; border: 1px dashed #64748b; border-radius: 8px; padding: 5px; text-align: center; font-size: 11px; font-weight: 800; color: #94a3b8; }
+  .shard-pill { background: rgba(15,23,42,0.92); border: 1.5px solid #38bdf8; color: #7dd3fc; padding: 4px 12px; border-radius: 99px; font-size: 12px; font-weight: 900; }
+  .party-strip { display: flex; gap: 6px; background: rgba(15,23,42,0.85); border: 1.5px solid #fbbf24; border-radius: 10px; padding: 6px; margin-bottom: 10px; }
+  .party-slot { flex: 1; background: #1e293b; border: 1px dashed #64748b; border-radius: 8px; padding: 5px; text-align: center; font-size: 10.5px; font-weight: 800; color: #94a3b8; }
   .party-slot.filled { border-style: solid; border-color: #4ade80; color: #fff; background: #064e3b; }
-  .hero-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 8px; flex: 1; align-content: start; }
+  .hero-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 8px; }
   .h-card { background: linear-gradient(160deg, #1e293b, #0f172a); border: 1.5px solid #334155; border-radius: 10px; padding: 8px; text-align: center; cursor: pointer; }
   .h-card.in-party { border-color: #4ade80; box-shadow: 0 0 14px rgba(74,222,128,0.45); }
-  .h-card.locked { opacity: 0.72; border-color: #475569; }
-  .unlock-tag { margin-top: 5px; background: #0284c7; color: #fff; border-radius: 6px; padding: 3px 6px; font-size: 10px; font-weight: 900; display: inline-block; }
-  .launch-btn { position: relative; z-index: 99; flex-shrink: 0; margin-top: 10px; width: 100%; padding: 14px; border: 2px solid #fef08a; border-radius: 12px; font-size: 17px; font-weight: 900; letter-spacing: 2px; color: #1c1917; background: linear-gradient(180deg, #fef08a, #f59e0b); cursor: pointer; }
-  /* 3. 3D 開放世界戰鬥 HUD */
-  #hud { position: fixed; inset: 0; pointer-events: none; }
+  .h-card.locked { opacity: 0.72; }
+  .unlock-tag { margin-top: 5px; background: #0284c7; color: #fff; border-radius: 6px; padding: 3px 7px; font-size: 10px; font-weight: 900; display: inline-block; }
+  .launch-btn { position: fixed; bottom: 14px; left: 14px; right: 14px; z-index: 45; padding: 15px; border: 2.5px solid #fef08a; border-radius: 14px; font-size: 17px; font-weight: 900; letter-spacing: 2px; color: #1c1917; background: linear-gradient(180deg, #fef08a, #f59e0b); box-shadow: 0 6px 24px rgba(0,0,0,0.85); cursor: pointer; }
+
+  /* 3. 3D 開放世界畫布與戰鬥 HUD */
+  #gameCanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
   .top-hud { position: absolute; top: 8px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-  .stat-box { background: rgba(9,13,22,0.78); border: 1.5px solid #fbbf24; border-radius: 10px; padding: 6px 10px; min-width: 195px; }
+  .stat-box { background: rgba(9,13,22,0.82); border: 1.5px solid #fbbf24; border-radius: 10px; padding: 6px 10px; min-width: 195px; }
   .hp-bg { height: 14px; background: #1e293b; border-radius: 99px; overflow: hidden; margin-top: 3px; border: 1px solid #475569; }
   .hp-fill { height: 100%; background: linear-gradient(90deg, #22c55e, #86efac); transition: width 0.1s; }
   .stamina-bg { height: 7px; background: #1e293b; border-radius: 99px; overflow: hidden; margin-top: 4px; }
   .stamina-fill { height: 100%; background: linear-gradient(90deg, #f59e0b, #fef08a); width: 100%; }
-  .eco-pill { background: rgba(9,13,22,0.82); border: 1.5px solid #fbbf24; border-radius: 10px; padding: 5px 10px; font-size: 11px; font-weight: 900; text-align: center; }
+  .eco-pill { background: rgba(9,13,22,0.85); border: 1.5px solid #fbbf24; border-radius: 10px; padding: 5px 10px; font-size: 11px; font-weight: 900; text-align: center; }
 
-  /* 首領降臨血條 */
-  #bossHud { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); width: 64%; max-width: 420px; background: rgba(69,10,10,0.88); border: 2px solid #f43f5e; border-radius: 10px; padding: 5px 10px; text-align: center; }
+  #bossHud { position: absolute; top: 68px; left: 50%; transform: translateX(-50%); width: 64%; max-width: 420px; background: rgba(69,10,10,0.9); border: 2px solid #f43f5e; border-radius: 10px; padding: 5px 10px; text-align: center; }
   .b-hp-bg { height: 12px; background: #1c1917; border-radius: 99px; overflow: hidden; margin-top: 3px; }
   .b-hp-fill { height: 100%; background: linear-gradient(90deg, #dc2626, #fda4af); width: 100%; }
 
-  /* 右側《原神》4人小隊秒切欄 */
-  .party-right { position: absolute; top: 54px; right: 10px; display: flex; flex-direction: column; gap: 6px; pointer-events: auto; }
-  .swap-btn { background: rgba(15,23,42,0.85); border: 2px solid #475569; border-radius: 10px; padding: 5px 8px; color: #fff; font-size: 11px; font-weight: 900; cursor: pointer; min-width: 105px; text-align: left; }
-  .swap-btn.active { border-color: #fde047; background: rgba(30,58,138,0.92); box-shadow: 0 0 12px rgba(253,224,71,0.5); }
+  .party-right { position: absolute; top: 68px; right: 10px; display: flex; flex-direction: column; gap: 6px; pointer-events: auto; }
+  .swap-btn { background: rgba(15,23,42,0.88); border: 2px solid #475569; border-radius: 10px; padding: 5px 8px; color: #fff; font-size: 11px; font-weight: 900; cursor: pointer; min-width: 105px; text-align: left; }
+  .swap-btn.active { border-color: #fde047; background: rgba(30,58,138,0.92); box-shadow: 0 0 12px rgba(253,224,71,0.55); }
   .swap-btn.dead { opacity: 0.4; border-color: #ef4444; }
   .mini-hp { height: 4px; background: #334155; border-radius: 4px; margin-top: 3px; overflow: hidden; }
   .mini-hp-in { height: 100%; background: #4ade80; }
 
-  /* 左下 360度搖桿 + 右下技能輪盤 & 跳躍/衝刺/治療按鍵 */
-  #joyZone { position: absolute; bottom: 18px; left: 18px; width: 122px; height: 122px; border-radius: 50%; background: rgba(15,23,42,0.45); border: 2px solid rgba(251,191,36,0.55); pointer-events: auto; touch-action: none; }
+  #joyZone { position: absolute; bottom: 18px; left: 18px; width: 122px; height: 122px; border-radius: 50%; background: rgba(15,23,42,0.48); border: 2px solid rgba(251,191,36,0.6); pointer-events: auto; touch-action: none; }
   #joyKnob { position: absolute; top: 38px; left: 38px; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle, #fef08a, #d97706); border: 2px solid #fff; pointer-events: none; }
 
   .action-cluster { position: absolute; bottom: 14px; right: 14px; width: 255px; height: 225px; pointer-events: none; }
@@ -182,10 +75,8 @@ window.THREE = {
 </style>
 </head>
 <body>
-  <canvas id="world3dCanvas" class="hidden" style="position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;"></canvas>
-  <div id="titleScreen">
-   
-<!-- 1. 晨光翡翠森林開場封面 -->
+
+<!-- 頁面 1：晨光翡翠森林開場封面 -->
 <div id="titleScreen">
   <div class="title-sun"></div>
   <div class="title-emblem">3D OPEN WORLD ACTION RPG</div>
@@ -194,10 +85,10 @@ window.THREE = {
   <button class="press-btn" onclick="openLobby()">PRESS START</button>
 </div>
 
-<!-- 2. 小隊編組與碎片永久解鎖大廳 -->
+<!-- 頁面 2：小隊編組與碎片解鎖大廳 -->
 <div id="lobbyScreen" class="hidden">
   <div class="top-bar">
-    <strong style="color:#fde047;font-size:16px;">⚔️ PARTY & UNLOCKS (MAX 4)</strong>
+    <strong style="color:#fde047;font-size:15px;">⚔️ PARTY & UNLOCKS (MAX 4)</strong>
     <span id="shardDisp" class="shard-pill">💎 Shards: 0</span>
   </div>
   <div id="partyStrip" class="party-strip"></div>
@@ -205,7 +96,20 @@ window.THREE = {
   <button class="launch-btn" onclick="startWorld()">🌲 ENTER 3D EMERALD FOREST !</button>
 </div>
 
-<!-- 3. 3D 開放世界戰鬥 HUD -->
+<!-- 頁面 3：純原生 3D 透視開放世界畫布與戰鬥 HUD -->
+<canvas id="gameCanvas" class="hidden"></canvas>
+<div id="hud" class="hidden">
+  <div class="top-bar">
+    <strong style="color:#fde047;font-size:15px;">⚔️ PARTY & UNLOCKS (MAX 4)</strong>
+    <span id="shardDisp" class="shard-pill">💎 Shards: 0</span>
+  </div>
+  <div id="partyStrip" class="party-strip"></div>
+  <div id="heroGrid" class="hero-grid"></div>
+  <button class="launch-btn" onclick="startWorld()">🌲 ENTER 3D EMERALD FOREST !</button>
+</div>
+
+<!-- 頁面 3：純原生 3D 透視開放世界畫布與戰鬥 HUD -->
+<canvas id="gameCanvas" class="hidden"></canvas>
 <div id="hud" class="hidden">
   <div class="top-hud">
     <div class="stat-box">
@@ -214,13 +118,13 @@ window.THREE = {
       </div>
       <div class="hp-bg"><div id="hpFill" class="hp-fill" style="width:100%"></div></div>
       <div class="stamina-bg"><div id="stamFill" class="stamina-fill"></div></div>
-      <div id="biomeTxt" style="font-size:10px;color:#7dd3fc;margin-top:3px;font-weight:800;">📍 Starfall Lake Camp</div>
+      <div id="biomeTxt" style="font-size:10px;color:#7dd3fc;margin-top:3px;font-weight:800;">🌲 Emerald Whisper Forest</div>
     </div>
 
     <div class="eco-pill">
       <div style="color:#fde047;">🪙 <span id="goldTxt">0</span> | ⏱️ <span id="timeTxt">0s</span></div>
-      <div style="color:#4ade80;font-size:10px;">World Tier <span id="tierTxt">1</span> • Boxes: <span id="boxTxt">0</span></div>
-      <button style="margin-top:4px;background:#b45309;color:#fff;border:1px solid #fde047;border-radius:6px;padding:2px 8px;font-size:10px;font-weight:900;pointer-events:auto;" onclick="openShop()">🛒 ARMORY (400g)</button>
+      <div style="color:#4ade80;font-size:10px;">Tier <span id="tierTxt">1</span> • Boxes: <span id="boxTxt">0</span></div>
+      <button style="margin-top:4px;background:#b45309;color:#fff;border:1px solid #fde047;border-radius:6px;padding:3px 9px;font-size:10px;font-weight:900;pointer-events:auto;cursor:pointer;" onclick="openShop()">🛒 ARMORY (400g)</button>
     </div>
   </div>
 
@@ -232,7 +136,6 @@ window.THREE = {
   </div>
 
   <div id="partyRight" class="party-right"></div>
-
   <div id="joyZone"><div id="joyKnob"></div></div>
 
   <div class="action-cluster">
@@ -245,41 +148,39 @@ window.THREE = {
     <button id="btnHeal" class="act-btn" onclick="castHeal()">HEAL<span id="cdHeal" class="cd-txt"></span></button>
   </div>
 
-  <!-- 無購買上限神裝商店 -->
   <div id="shopModal" class="modal-bg hidden">
     <div class="panel-box">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <strong style="color:#fbbf24;">🛒 Endless Armory (400 Gold Each)</strong>
-        <button style="background:#475569;color:#fff;border:none;border-radius:6px;padding:4px 8px;" onclick="closeShop()">✖</button>
+        <button style="background:#475569;color:#fff;border:none;border-radius:6px;padding:4px 9px;cursor:pointer;" onclick="closeShop()">✖</button>
       </div>
       <div id="shopGrid" class="shop-grid"></div>
     </div>
   </div>
 
-  <!-- 全隊陣亡結算靈魂碎片視窗 -->
   <div id="endModal" class="modal-bg hidden">
     <div class="panel-box">
       <h2 style="color:#f43f5e;margin:0;font-size:32px;font-style:italic;">PARTY FALLEN</h2>
       <p id="endSummary" style="font-size:13px;color:#cbd5e1;"></p>
-      <button class="launch-btn" onclick="openLobby()">💎 CLAIM SHARDS & LOBBY</button>
+      <button class="launch-btn" style="position:static;margin-top:10px;" onclick="openLobby()">💎 CLAIM SHARDS & LOBBY</button>
     </div>
   </div>
 </div>
 <script>
 const HERO_DATA = {
-  1: { name: "ARTHUR", role: "Warrior", hp: 20000, spd: 16, cost: 0, color: 0x3b82f6, s1: "OATH", s2: "WHIRL", s3: "EXEC", cd1: 6, cd2: 8, cd3: 18, desc: "1.3x Boost • Burn • Execute" },
-  2: { name: "SHADOW", role: "Assassin", hp: 12000, spd: 21, cost: 120, color: 0x9333ea, s1: "BLINK", s2: "VEIL", s3: "STRIKE", cd1: 6, cd2: 10, cd3: 18, desc: "Dash • 90%->45% Dodge" },
-  3: { name: "TITAN", role: "Tank", hp: 28000, spd: 14, cost: 180, color: 0xea580c, s1: "HEAL", s2: "SPIN", s3: "RAGE", cd1: 4, cd2: 4, cd3: 18, desc: "Twin-Axe • Mega Regen" },
-  4: { name: "VALKYRIE", role: "Marksman", hp: 10000, spd: 19, cost: 240, color: 0xf43f5e, s1: "ROLL", s2: "BOMB", s3: "CANNON", cd1: 6, cd2: 6, cd3: 18, desc: "Long Range • 60% Crit" },
-  5: { name: "SAGE", role: "Warrior", hp: 15000, spd: 16, cost: 300, color: 0x14b8a6, s1: "STUN", s2: "IRON", s3: "WRATH", cd1: 8, cd2: 6, cd3: 15, desc: "3 Stacks • >100% Reflect" },
-  6: { name: "SWORD SAINT", role: "Assassin", hp: 11000, spd: 20, cost: 400, color: 0x38bdf8, s1: "DASH", s2: "CIRCLE", s3: "LOTUS", cd1: 6, cd2: 6, cd3: 18, desc: "3-Dash • 5-Qi Lotus Nuke" },
-  7: { name: "WARLORD", role: "Warrior", hp: 17000, spd: 17, cost: 500, color: 0xef4444, s1: "HALBERD", s2: "SHIELD", s3: "DEMON", cd1: 10, cd2: 6, cd3: 24, desc: "Dual Ench • 18% Sweep" }
+  1: { name: "ARTHUR", role: "Warrior", hp: 20000, spd: 18, cost: 0, color: "#3b82f6", cape: "#dc2626", s1: "OATH", s2: "WHIRL", s3: "EXEC", cd1: 6, cd2: 8, cd3: 18, desc: "1.3x Boost • Burn • Execute" },
+  2: { name: "SHADOW", role: "Assassin", hp: 12000, spd: 23, cost: 120, color: "#9333ea", cape: "#312e81", s1: "BLINK", s2: "VEIL", s3: "STRIKE", cd1: 6, cd2: 10, cd3: 18, desc: "Dash • 90%->45% Dodge" },
+  3: { name: "TITAN", role: "Tank", hp: 28000, spd: 16, cost: 180, color: "#ea580c", cape: "#7c2d12", s1: "HEAL", s2: "SPIN", s3: "RAGE", cd1: 4, cd2: 4, cd3: 18, desc: "Twin-Axe • Mega Regen" },
+  4: { name: "VALKYRIE", role: "Marksman", hp: 10000, spd: 21, cost: 240, color: "#f43f5e", cape: "#881337", s1: "ROLL", s2: "BOMB", s3: "CANNON", cd1: 6, cd2: 6, cd3: 18, desc: "Long Range • 60% Crit" },
+  5: { name: "SAGE", role: "Warrior", hp: 15000, spd: 18, cost: 300, color: "#14b8a6", cape: "#0f766e", s1: "STUN", s2: "IRON", s3: "WRATH", cd1: 8, cd2: 6, cd3: 15, desc: "3 Stacks • >100% Reflect" },
+  6: { name: "SWORD SAINT", role: "Assassin", hp: 11000, spd: 22, cost: 400, color: "#38bdf8", cape: "#0369a1", s1: "DASH", s2: "CIRCLE", s3: "LOTUS", cd1: 6, cd2: 6, cd3: 18, desc: "3-Dash • 5-Qi Lotus Nuke" },
+  7: { name: "WARLORD", role: "Warrior", hp: 17000, spd: 19, cost: 500, color: "#ef4444", cape: "#18181b", s1: "HALBERD", s2: "SHIELD", s3: "DEMON", cd1: 10, cd2: 6, cd3: 24, desc: "Dual Ench • 18% Sweep" }
 };
 
 const BOSS_LIST = [
-  { name: "VOID OVERLORD", hp: 210000, atk: 1100, color: 0x7e22ce },
-  { name: "ABYSS TYRANT", hp: 120000, atk: 1900, color: 0xdc2626 },
-  { name: "STORM DRAGON", hp: 360000, atk: 2600, color: 0x0284c7 }
+  { name: "VOID OVERLORD", hp: 210000, atk: 1100, color: "#7e22ce" },
+  { name: "ABYSS TYRANT", hp: 120000, atk: 1900, color: "#dc2626" },
+  { name: "STORM DRAGON", hp: 360000, atk: 2600, color: "#0284c7" }
 ];
 
 const ITEMS = {
@@ -290,12 +191,18 @@ const ITEMS = {
   5: { name: "Phoenix Crest", desc: "All Healing +50%" }
 };
 
-let save = JSON.parse(localStorage.getItem("hero_arena_3d_save") || '{"shards":0,"unlocked":[1],"party":[1]}');
-function saveGame() { localStorage.setItem("hero_arena_3d_save", JSON.stringify(save)); }
+let save = { shards: 0, unlocked:, party: [1] };
+try {
+  const raw = localStorage.getItem("hero_arena_3d_v2");
+  if (raw) save = JSON.parse(raw);
+} catch (e) {}
+function saveGame() {
+  try { localStorage.setItem("hero_arena_3d_v2", JSON.stringify(save)); } catch (e) {}
+}
 
 function openLobby() {
   document.getElementById("titleScreen").classList.add("hidden");
-  document.getElementById("world3dCanvas").classList.remove("hidden");
+  document.getElementById("gameCanvas").classList.add("hidden");
   document.getElementById("hud").classList.add("hidden");
   document.getElementById("endModal").classList.add("hidden");
   document.getElementById("lobbyScreen").classList.remove("hidden");
@@ -319,8 +226,8 @@ function openLobby() {
     const inParty = save.party.includes(id);
     const div = document.createElement("div");
     div.className = "h-card" + (inParty ? " in-party" : "") + (!unlocked ? " locked" : "");
-    div.innerHTML = `<strong style="font-size:12px;">#${id} ${h.name}</strong><div style="font-size:10px;color:#38bdf8;">${h.role} • ${h.hp} HP</div><div style="font-size:10px;color:#cbd5e1;margin-top:3px;">${h.desc}</div>` +
-      (!unlocked ? `<div class="unlock-tag">💎 Unlock (${h.cost})</div>` : `<div class="unlock-tag" style="background:${inParty ? '#16a34a' : '#334155'}">${inParty ? 'IN PARTY ✓' : '+ ADD PARTY'}</div>`);
+    div.innerHTML = "<strong style='font-size:12px;'>#" + id + " " + h.name + "</strong><div style='font-size:10px;color:#38bdf8;'>" + h.role + " • " + h.hp + " HP</div><div style='font-size:10px;color:#cbd5e1;margin-top:3px;'>" + h.desc + "</div>" +
+      (!unlocked ? "<div class='unlock-tag'>💎 Unlock (" + h.cost + ")</div>" : "<div class='unlock-tag' style='background:" + (inParty ? "#16a34a" : "#334155") + "'>" + (inParty ? "IN PARTY ✓" : "+ ADD PARTY") + "</div>");
     div.onclick = () => {
       if (!unlocked) {
         if (save.shards >= h.cost) { save.shards -= h.cost; save.unlocked.push(id); saveGame(); openLobby(); }
@@ -333,157 +240,69 @@ function openLobby() {
     hg.appendChild(div);
   });
 }
-let scene, camera, renderer, heroMesh, capeMesh, gliderMesh, swordMesh;
-let worldBuilt = false, sunLight;
-
-// 真實 3D 地形高度場：負值為碧藍湖泊水域(可游泳)，正值為起伏丘陵與高聳山峰(可攀爬與滑翔)
 function getGroundY(x, z) {
-  const distCenter = Math.hypot(x, z);
-  if (distCenter < 18) return 0.5;
-  // 東南星落湖 (Starfall Lake)
+  if (Math.hypot(x, z) < 16) return 0.5;
   const lakeDist = Math.hypot(x - 65, z - 55);
   if (lakeDist < 42) return -2.2 + Math.cos(lakeDist * 0.08) * 0.8;
-  // 西北望風高山 (Stormbearer Peak)
   const mtnDist = Math.hypot(x + 95, z + 95);
-  if (mtnDist < 85) return Math.max(0, (85 - mtnDist) * 0.48 + Math.sin(x * 0.15) * 1.4);
-  // 連綿翡翠丘陵
-  return Math.sin(x * 0.04) * 2.2 + Math.cos(z * 0.04) * 2.2;
+  if (mtnDist < 85) return Math.max(0, (85 - mtnDist) * 0.45 + Math.sin(x * 0.15) * 1.2);
+  return Math.sin(x * 0.04) * 2.0 + Math.cos(z * 0.04) * 2.0;
 }
 
-function init3DWorld() {
-  if (worldBuilt) return;
-  worldBuilt = true;
-  scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x7dd3fc);
-  scene.fog = new THREE.FogExp2(0xbae6fd, 0.0042);
+const cv = document.getElementById("gameCanvas");
+const ctx = cv.getContext("2d");
+let W = 0, H = 0;
+function resize() { W = cv.width = window.innerWidth; H = cv.height = window.innerHeight; }
+window.addEventListener("resize", resize);
+resize();
 
-  camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 450);
-  renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  document.body.appendChild(renderer.domElement);
-
-  const hemi = new THREE.HemisphereLight(0xfef9c3, 0x15803d, 0.95);
-  scene.add(hemi);
-  sunLight = new THREE.DirectionalLight(0xfef08a, 1.25);
-  sunLight.position.set(80, 140, 60);
-  scene.add(sunLight);
-
-  // 1. 唯美 3D 起伏森林地形網格 (600x600 廣闊世界)
-  const geo = new THREE.PlaneGeometry(600, 600, 120, 120);
-  geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position;
-  const colors = [];
-  for (let i = 0; i < pos.count; i++) {
-    const vx = pos.getX(i), vz = pos.getZ(i);
-    const vy = getGroundY(vx, vz);
-    pos.setY(i, vy);
-    if (vy < -0.3) colors.push(0.76, 0.65, 0.42);
-    else if (vy > 22) colors.push(0.88, 0.92, 0.96);
-    else if (vy > 10) colors.push(0.32, 0.48, 0.28);
-    else colors.push(0.16, 0.62, 0.26);
-  }
-  geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
-  const terrain = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
-  scene.add(terrain);
-
-  // 2. 清澈碧藍星落湖水面
-  const water = new THREE.Mesh(
-    new THREE.CircleGeometry(44, 32),
-    new THREE.MeshBasicMaterial({ color: 0x0284c7, transparent: true, opacity: 0.78 })
-  );
-  water.rotation.x = -Math.PI / 2;
-  water.position.set(65, -0.4, 55);
-  scene.add(water);
-
-  // 3. 風起發光聖樹與古老神殿石柱
-  const trunkMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
-  const leafMat = new THREE.MeshLambertMaterial({ color: 0x22c55e });
-  const glowLeaf = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-  const greatTrunk = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 4.5, 18, 12), trunkMat);
-  greatTrunk.position.set(-28, 9, 25);
-  scene.add(greatTrunk);
-  const greatCrown = new THREE.Mesh(new THREE.DodecahedronGeometry(14, 1), glowLeaf);
-  greatCrown.position.set(-28, 22, 25);
-  scene.add(greatCrown);
-
-  // 4. 漫山遍野的 3D 翡翠樹木林
-  for (let i = 0; i < 160; i++) {
-    const tx = (Math.random() - 0.5) * 480;
-    const tz = (Math.random() - 0.5) * 480;
-    const ty = getGroundY(tx, tz);
-    if (ty < 0.2 || Math.hypot(tx, tz) < 14) continue;
-    const grp = new THREE.Group();
-    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.7, 4, 6), trunkMat);
-    tr.position.y = 2;
-    const cr = new THREE.Mesh(new THREE.ConeGeometry(2.8, 7, 7), leafMat);
-    cr.position.y = 6.5;
-    grp.add(tr, cr);
-    grp.position.set(tx, ty, tz);
-    scene.add(grp);
-  }
-}
-let chests = [], mobs = [], bossObj = null, fxMeshes = [];
+let trees = [], chests = [], mobs = [], fxList = [], floats = [], bossObj = null;
 let partyState = [], activeIdx = 0, runGold = 0, runTime = 0, worldTier = 1, nextBossTime = 120, boxesOpened = 0;
 let playing = false, shopOpen = false, sprinting = false, stamina = 100;
-let px = 0, py = 1, pz = 0, vy = 0, facingYaw = 0, grounded = true, swimming = false, climbing = false, gliding = false;
+let px = 0, py = 0.5, pz = 0, vy = 0, facingYaw = 0, grounded = true, swimming = false, climbing = false, gliding = false;
 let dashTime = 0, dashVx = 0, dashVz = 0;
 
-function buildHero3D() {
-  if (heroMesh) scene.remove(heroMesh);
-  heroMesh = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.5, 1.7, 10), new THREE.MeshLambertMaterial({ color: 0x3b82f6 }));
-  body.position.y = 1.4;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 12), new THREE.MeshLambertMaterial({ color: 0xfde68a }));
-  head.position.y = 2.6;
-  capeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.4, 0.12), new THREE.MeshLambertMaterial({ color: 0xdc2626 }));
-  capeMesh.position.set(0, 1.5, -0.5);
-  swordMesh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.9, 0.25), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
-  swordMesh.position.set(0.75, 1.7, 0.45);
-  swordMesh.rotation.x = 0.5;
-  // 金色滑翔翼 (高空展開)
-  gliderMesh = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.08, 1.4), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-  gliderMesh.position.set(0, 3.2, -0.2);
-  gliderMesh.visible = false;
-
-  heroMesh.add(body, head, capeMesh, swordMesh, gliderMesh);
-  scene.add(heroMesh);
+function buildWorldEntities() {
+  trees = []; chests = []; mobs = []; fxList = []; floats = []; bossObj = null;
+  for (let i = 0; i < 180; i++) {
+    const tx = (Math.random() - 0.5) * 480, tz = (Math.random() - 0.5) * 480;
+    const ty = getGroundY(tx, tz);
+    if (ty >= 0.2 && Math.hypot(tx, tz) > 12) trees.push({ x: tx, y: ty, z: tz, big: i % 15 === 0 });
+  }
+  for (let i = 0; i < 42; i++) {
+    const cx = (Math.random() - 0.5) * 440, cz = (Math.random() - 0.5) * 440;
+    const cy = getGroundY(cx, cz);
+    if (cy >= -0.4) chests.push({ x: cx, y: cy, z: cz, isSuper: false, opened: false });
+  }
+  chests.push({ x: -95, y: getGroundY(-95, -95), z: -95, isSuper: true, opened: false });
 }
 
-function spawnWorldObjects() {
-  chests.forEach(c => scene.remove(c.mesh));
-  mobs.forEach(m => scene.remove(m.mesh));
-  if (bossObj) { scene.remove(bossObj.mesh); bossObj = null; }
-  chests = []; mobs = [];
+function startWorld() {
+  document.getElementById("lobbyScreen").classList.add("hidden");
+  document.getElementById("gameCanvas").classList.remove("hidden");
+  document.getElementById("hud").classList.remove("hidden");
+  document.getElementById("bossHud").classList.add("hidden");
 
-  // 1. 散落翡翠森林與高山的 40 個 3D 黃金寶箱
-  const chestMat = new THREE.MeshLambertMaterial({ color: 0xf59e0b });
-  const trimMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-  for (let i = 0; i < 40; i++) {
-    const cx = (Math.random() - 0.5) * 440;
-    const cz = (Math.random() - 0.5) * 440;
-    const cy = getGroundY(cx, cz);
-    if (cy < -0.5) continue;
-    const grp = new THREE.Group();
-    const box = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 1.2), chestMat);
-    const band = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.25, 1.3), trimMat);
-    grp.add(box, band);
-    grp.position.set(cx, cy + 0.6, cz);
-    scene.add(grp);
-    chests.push({ x: cx, y: cy, z: cz, isSuper: false, opened: false, mesh: grp });
-  }
+  buildWorldEntities();
+  partyState = save.party.map(hid => ({
+    id: hid, hp: HERO_DATA[hid].hp, maxHp: HERO_DATA[hid].hp, shield: 0,
+    cd1: 0, cd2: 0, cd3: 0, cdHeal: 0, items: [],
+    invulnT: 0, stealthT: 0, drT: 0, drVal: 0, rageT: 0, boost: 1,
+    empA: false, empLv: 0, stacks: 0, qi: 0, dashStreak: 0, enchStacks: 0, enchT: 0, sweepReady: false
+  }));
+  activeIdx = 0; runGold = 0; runTime = 0; worldTier = 1; nextBossTime = 120; boxesOpened = 0;
+  px = 0; pz = 0; py = getGroundY(0, 0); vy = 0; stamina = 100;
+  playing = true; shopOpen = false;
+  syncHeroLabels();
+  renderPartyRight();
+}
 
-  // 2. 望風山峰頂端唯一的「傳說超級寶箱 (Super Box，內藏免費神裝)」
-  const sx = -95, sz = -95, sy = getGroundY(sx, sz);
-  const sGrp = new THREE.Group();
-  const sBox = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.0, 2.0), new THREE.MeshBasicMaterial({ color: 0x9333ea }));
-  const sRing = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.15, 8, 24), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
-  sRing.rotation.x = Math.PI / 2;
-  sGrp.add(sBox, sRing);
-  sGrp.position.set(sx, sy + 1.1, sz);
-  scene.add(sGrp);
-  chests.push({ x: sx, y: sy, z: sz, isSuper: true, opened: false, mesh: sGrp });
+function syncHeroLabels() {
+  const d = HERO_DATA[partyState[activeIdx].id];
+  document.getElementById("activeName").textContent = d.name;
+  document.getElementById("lbl1").textContent = d.s1;
+  document.getElementById("lbl2").textContent = d.s2;
+  document.getElementById("lbl3").textContent = d.s3;
 }
 
 function renderPartyRight() {
@@ -493,48 +312,17 @@ function renderPartyRight() {
     const btn = document.createElement("button");
     btn.className = "swap-btn" + (idx === activeIdx ? " active" : "") + (m.hp <= 0 ? " dead" : "");
     const pct = Math.max(0, (m.hp / m.maxHp) * 100);
-    btn.innerHTML = `<div>#${idx + 1} ${HERO_DATA[m.id].name}</div><div class="mini-hp"><div class="mini-hp-in" style="width:${pct}%"></div></div>`;
+    btn.innerHTML = "<div>#" + (idx + 1) + " " + HERO_DATA[m.id].name + "</div><div class='mini-hp'><div class='mini-hp-in' style='width:" + pct + "%'></div></div>";
     btn.onclick = () => swapHero(idx);
     pr.appendChild(btn);
   });
-}
-function startWorld() {
-  init3DWorld();
-  buildHero3D();
-  spawnWorldObjects();
-  document.getElementById("lobbyScreen").classList.add("hidden");
-  document.getElementById("hud").classList.remove("hidden");
-
-  partyState = save.party.map(hid => ({
-    id: hid, hp: HERO_DATA[hid].hp, maxHp: HERO_DATA[hid].hp, shield: 0,
-    cd1: 0, cd2: 0, cd3: 0, cdHeal: 0, items: [],
-    invulnT: 0, stealthT: 0, drT: 0, drVal: 0, rageT: 0, boost: 1,
-    empA: false, empLv: 0, stacks: 0, qi: 0, dashStreak: 0, enchStacks: 0, enchT: 0, sweepReady: false
-  }));
-  activeIdx = 0;
-  runGold = 0; runTime = 0; worldTier = 1; nextBossTime = 120; boxesOpened = 0;
-  px = 0; pz = 0; py = getGroundY(0, 0); vy = 0; stamina = 100;
-  playing = true; shopOpen = false;
-  document.getElementById("bossHud").classList.add("hidden");
-  applyActiveHeroVisuals();
-  renderPartyRight();
-}
-
-function applyActiveHeroVisuals() {
-  const m = partyState[activeIdx];
-  const d = HERO_DATA[m.id];
-  heroMesh.children[0].material.color.setHex(d.color);
-  document.getElementById("activeName").textContent = d.name;
-  document.getElementById("lbl1").textContent = d.s1;
-  document.getElementById("lbl2").textContent = d.s2;
-  document.getElementById("lbl3").textContent = d.s3;
 }
 
 function swapHero(idx) {
   if (!playing || idx === activeIdx || !partyState[idx] || partyState[idx].hp <= 0) return;
   activeIdx = idx;
-  spawn3DFx(px, py + 1.5, pz, HERO_DATA[partyState[idx].id].color, 1.8);
-  applyActiveHeroVisuals();
+  fxList.push({ x: px, y: py + 1.5, z: pz, r: 3.5, color: HERO_DATA[partyState[idx].id].color, life: 0.45 });
+  syncHeroLabels();
   renderPartyRight();
 }
 
@@ -543,13 +331,15 @@ function castHeal() {
   if (!playing || m.hp <= 0 || m.cdHeal > 0) return;
   m.cdHeal = 30;
   healMember(m, Math.round(m.maxHp * 0.10));
-  spawn3DFx(px, py + 1.5, pz, 0x4ade80, 2.2);
+  fxList.push({ x: px, y: py + 1.5, z: pz, r: 4.0, color: "#4ade80", life: 0.5 });
 }
 
 function healMember(m, amt) {
-  const count5 = m.items.filter(x => x === 5).length;
-  if (count5 > 0) amt = Math.round(amt * Math.pow(1.5, count5));
+  const c5 = m.items.filter(x => x === 5).length;
+  if (c5 > 0) amt = Math.round(amt * Math.pow(1.5, c5));
+  const old = m.hp;
   m.hp = Math.min(m.maxHp, m.hp + amt);
+  if (m.hp > old) floats.push({ x: px, y: py + 3.2, z: pz, text: "+" + Math.round(m.hp - old), color: "#4ade80", life: 0.9 });
   renderPartyRight();
 }
 
@@ -563,72 +353,45 @@ function openShop() {
     const owned = partyState[activeIdx].items.filter(x => x === id).length;
     const btn = document.createElement("button");
     btn.className = "w-btn";
-    btn.innerHTML = `<strong>${it.name} (x${owned})</strong><br><span style="color:#fde047;">${it.desc}</span>`;
-    btn.onclick = () => {
-      if (runGold >= 400) {
-        runGold -= 400;
-        partyState[activeIdx].items.push(id);
-        openShop();
-      }
-    };
+    btn.innerHTML = "<strong>" + it.name + " (x" + owned + ")</strong><br><span style='color:#fde047;'>" + it.desc + "</span>";
+    btn.onclick = () => { if (runGold >= 400) { runGold -= 400; partyState[activeIdx].items.push(id); openShop(); } };
     sg.appendChild(btn);
   });
   document.getElementById("shopModal").classList.remove("hidden");
 }
-
-function closeShop() {
-  shopOpen = false;
-  document.getElementById("shopModal").classList.add("hidden");
-}
-function spawn3DFx(x, y, z, colorHex, scale) {
-  const mesh = new THREE.Mesh(
-    new THREE.SphereGeometry(scale || 1.5, 12, 12),
-    new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.78, wireframe: true })
-  );
-  mesh.position.set(x, y, z);
-  scene.add(mesh);
-  fxMeshes.push({ mesh: mesh, life: 0.45 });
-}
-
-function deal3DAreaDamage(rawDmg, radius, colorHex, isUlt) {
+function closeShop() { shopOpen = false; document.getElementById("shopModal").classList.add("hidden"); }
+function dealArea(rawDmg, radius, color, isUlt) {
   const m = partyState[activeIdx];
-  const critCount = m.items.filter(x => x === 3).length;
-  const isCrit = Math.random() < Math.min(0.95, 0.25 + critCount * 0.35);
+  const isCrit = Math.random() < Math.min(0.95, 0.25 + m.items.filter(x => x === 3).length * 0.35);
   let mult = m.boost * (m.rageT > 0 ? 1.2 : 1) * (isCrit ? 2.0 : 1);
   m.boost = 1;
-  spawn3DFx(px + Math.sin(facingYaw) * 3, py + 1.5, pz + Math.cos(facingYaw) * 3, colorHex, radius * 0.45);
+  fxList.push({ x: px + Math.sin(facingYaw) * 3, y: py + 1.5, z: pz + Math.cos(facingYaw) * 3, r: radius, color: color, life: 0.4 });
 
-  let totalDealt = 0;
+  let total = 0;
   for (let i = mobs.length - 1; i >= 0; i--) {
-    const mob = mobs[i];
-    if (Math.hypot(mob.x - px, mob.z - pz) <= radius) {
+    const mb = mobs[i];
+    if (Math.hypot(mb.x - px, mb.z - pz) <= radius) {
       const dmg = Math.round(rawDmg * mult);
-      mob.hp -= dmg;
-      totalDealt += dmg;
-      if (mob.hp <= 0) {
-        scene.remove(mob.mesh);
-        mobs.splice(i, 1);
-        runGold += 80 * worldTier;
-      }
+      mb.hp -= dmg; total += dmg;
+      floats.push({ x: mb.x, y: mb.y + 2.5, z: mb.z, text: (isCrit ? "CRIT " : "") + dmg, color: isCrit ? "#fbbf24" : "#fff", life: 0.85 });
+      if (mb.hp <= 0) { mobs.splice(i, 1); runGold += 80 * worldTier; }
     }
   }
-
   if (bossObj && Math.hypot(bossObj.x - px, bossObj.z - pz) <= radius + 3) {
-    let bMult = mult;
-    if (isUlt && m.items.includes(4) && bossObj.hp < bossObj.maxHp * 0.3) bMult *= 1.5;
-    const dmg = Math.round(rawDmg * bMult);
-    bossObj.hp -= dmg;
-    totalDealt += dmg;
+    let bm = mult;
+    if (isUlt && m.items.includes(4) && bossObj.hp < bossObj.maxHp * 0.3) bm *= 1.5;
+    const dmg = Math.round(rawDmg * bm);
+    bossObj.hp -= dmg; total += dmg;
+    floats.push({ x: bossObj.x, y: bossObj.y + 5.5, z: bossObj.z, text: (isCrit ? "CRIT " : "") + dmg, color: isCrit ? "#fbbf24" : "#fff", life: 0.95 });
     if (bossObj.hp <= 0) {
-      scene.remove(bossObj.mesh);
       bossObj = null;
       document.getElementById("bossHud").classList.add("hidden");
-      worldTier++;
-      runGold += 600;
+      worldTier++; runGold += 600;
       mobs.forEach(mb => { mb.maxHp = Math.round(mb.maxHp * 1.5); mb.hp = mb.maxHp; mb.atk = Math.round(mb.atk * 1.3); });
+      floats.push({ x: px, y: py + 4, z: pz, text: "WORLD TIER UP!", color: "#f43f5e", life: 1.4 });
     }
   }
-  return totalDealt;
+  return total;
 }
 
 function castSkill(slot) {
@@ -639,178 +402,207 @@ function castSkill(slot) {
   if (slot === 1 && m.cd1 > 0) return;
   if (slot === 2 && m.cd2 > 0) return;
   if (slot === 3 && m.cd3 > 0) return;
-
   if (slot === 1) m.cd1 = Number((d.cd1 * cdr).toFixed(1));
   if (slot === 2) m.cd2 = Number((d.cd2 * cdr).toFixed(1));
   if (slot === 3) m.cd3 = Number((d.cd3 * cdr).toFixed(1));
 
   if (m.id === 1) {
-    if (slot === 0) deal3DAreaDamage(800, 7, 0x60a5fa, false);
-    if (slot === 1) { deal3DAreaDamage(2000, 8, 0xfbbf24, false); m.boost = 1.3; healMember(m, 500); }
-    if (slot === 2) { m.shield += 2500; deal3DAreaDamage(2500, 9, 0x38bdf8, false); }
-    if (slot === 3) { deal3DAreaDamage(6000, 13, 0xfde047, true); healMember(m, 2500); }
+    if (slot === 0) dealArea(800, 8, "#60a5fa", false);
+    if (slot === 1) { dealArea(2000, 9, "#fbbf24", false); m.boost = 1.3; healMember(m, 500); }
+    if (slot === 2) { m.shield += 2500; dealArea(2500, 10, "#38bdf8", false); }
+    if (slot === 3) { dealArea(6000, 15, "#fde047", true); healMember(m, 2500); }
   } else if (m.id === 2) {
-    if (slot === 0) { deal3DAreaDamage(m.empA ? 1500 : 700, 7, 0xc084fc, false); if (m.empA) { m.cd3 = Math.max(0, m.cd3 - 2); m.empA = false; } }
-    if (slot === 1) { dashVx = Math.sin(facingYaw) * 55; dashVz = Math.cos(facingYaw) * 55; dashTime = 0.2; m.empA = true; deal3DAreaDamage(1500, 8, 0xc084fc, false); }
-    if (slot === 2) { m.stealthT = 5.0; spawn3DFx(px, py + 1.5, pz, 0x9333ea, 2.5); }
-    if (slot === 3) { m.invulnT = 1.8; deal3DAreaDamage(7000, 12, 0xe879f9, true); }
+    if (slot === 0) { dealArea(m.empA ? 1500 : 700, 8, "#c084fc", false); if (m.empA) { m.cd3 = Math.max(0, m.cd3 - 2); m.empA = false; } }
+    if (slot === 1) { dashVx = Math.sin(facingYaw) * 55; dashVz = Math.cos(facingYaw) * 55; dashTime = 0.2; m.empA = true; dealArea(1500, 9, "#c084fc", false); }
+    if (slot === 2) { m.stealthT = 5.0; }
+    if (slot === 3) { m.invulnT = 1.8; dealArea(7000, 13, "#e879f9", true); }
   } else if (m.id === 3) {
-    if (slot === 0) deal3DAreaDamage(450, 7.5, 0xf97316, false);
-    if (slot === 1) { deal3DAreaDamage(800, 8.5, 0xfb923c, false); healMember(m, 1200); }
-    if (slot === 2) deal3DAreaDamage(2200, 9.5, 0xef4444, false);
-    if (slot === 3) { m.rageT = 6.0; healMember(m, 4500); spawn3DFx(px, py + 1.5, pz, 0xf97316, 3.5); }
+    if (slot === 0) dealArea(450, 8.5, "#f97316", false);
+    if (slot === 1) { dealArea(800, 9.5, "#fb923c", false); healMember(m, 1200); }
+    if (slot === 2) dealArea(2200, 10.5, "#ef4444", false);
+    if (slot === 3) { m.rageT = 6.0; healMember(m, 4500); }
   } else if (m.id === 4) {
-    if (slot === 0) { const dl = deal3DAreaDamage(m.empA ? 3000 : 1800, 18, 0xfbbf24, false); if (dl) healMember(m, Math.round(dl * 0.5)); m.empA = false; }
+    if (slot === 0) { const dl = dealArea(m.empA ? 3000 : 1800, 20, "#fbbf24", false); if (dl) healMember(m, Math.round(dl * 0.5)); m.empA = false; }
     if (slot === 1) { dashVx = -Math.sin(facingYaw) * 45; dashVz = -Math.cos(facingYaw) * 45; dashTime = 0.2; m.invulnT = 1.0; m.empA = true; }
-    if (slot === 2) { m.drT = 3.0; m.drVal = 0.25; deal3DAreaDamage(800, 16, 0xf43f5e, false); }
-    if (slot === 3) { const d4 = deal3DAreaDamage(5500, 22, 0xfde047, true); if (d4) healMember(m, Math.round(d4 * 0.5)); healMember(m, 2000); }
+    if (slot === 2) { m.drT = 3.0; m.drVal = 0.25; dealArea(800, 18, "#f43f5e", false); }
+    if (slot === 3) { const d4 = dealArea(5500, 24, "#fde047", true); if (d4) healMember(m, Math.round(d4 * 0.5)); healMember(m, 2000); }
   } else if (m.id === 5) {
-    if (slot === 0) deal3DAreaDamage(750 + m.stacks * 750, 8, 0x2dd4bf, false);
-    if (slot === 1) { if (bossObj) bossObj.stunT = 2.0; deal3DAreaDamage(1000, 9, 0xfbbf24, false); }
-    if (slot === 2) { m.drT = 3.0; m.drVal = 0.35; spawn3DFx(px, py + 1.5, pz, 0x14b8a6, 2.5); }
+    if (slot === 0) dealArea(750 + m.stacks * 750, 9, "#2dd4bf", false);
+    if (slot === 1) { if (bossObj) bossObj.stunT = 2.0; dealArea(1000, 10, "#fbbf24", false); }
+    if (slot === 2) { m.drT = 3.0; m.drVal = 0.35; }
     if (slot === 3) { if (bossObj) bossObj.stunT = 2.0; m.drT = 5.0; m.drVal = 0.60; }
     if (slot > 0 && m.stacks < 3) m.stacks++;
   } else if (m.id === 6) {
-    if (slot === 0) { const dl = deal3DAreaDamage(m.empLv > 0 ? 2200 : 1250, 8.5, 0x38bdf8, false); if (m.empLv > 0) { m.qi = Math.min(5, m.qi + 1); if (dl) healMember(m, Math.round(dl * 0.5)); m.empLv = 0; } }
-    if (slot === 1) { const dir = m.dashStreak === 2 ? -1 : 1; dashVx = Math.sin(facingYaw) * 60 * dir; dashVz = Math.cos(facingYaw) * 60 * dir; dashTime = 0.22; m.shield += 1500; m.empLv = 1; deal3DAreaDamage(1000, 9, 0x38bdf8, false); m.dashStreak++; if (m.dashStreak < 3) m.cd1 = 0.2; else m.dashStreak = 0; }
-    if (slot === 2) { m.invulnT = 1.2; m.boost = 1.3; m.qi = Math.min(5, m.qi + 1); deal3DAreaDamage(1000, 10, 0x7dd3fc, false); }
-    if (slot === 3) { m.invulnT = 1.4; deal3DAreaDamage(m.qi >= 5 ? 16000 : Math.max(1, m.qi) * 1500, 15, 0xfde047, true); if (m.qi >= 5) m.cd3 = Number((9 * cdr).toFixed(1)); m.qi = 0; }
+    if (slot === 0) { const dl = dealArea(m.empLv > 0 ? 2200 : 1250, 9.5, "#38bdf8", false); if (m.empLv > 0) { m.qi = Math.min(5, m.qi + 1); if (dl) healMember(m, Math.round(dl * 0.5)); m.empLv = 0; } }
+    if (slot === 1) { const dir = m.dashStreak === 2 ? -1 : 1; dashVx = Math.sin(facingYaw) * 60 * dir; dashVz = Math.cos(facingYaw) * 60 * dir; dashTime = 0.22; m.shield += 1500; m.empLv = 1; dealArea(1000, 10, "#38bdf8", false); m.dashStreak++; if (m.dashStreak < 3) m.cd1 = 0.2; else m.dashStreak = 0; }
+    if (slot === 2) { m.invulnT = 1.2; m.boost = 1.3; m.qi = Math.min(5, m.qi + 1); dealArea(1000, 11, "#7dd3fc", false); }
+    if (slot === 3) { m.invulnT = 1.4; dealArea(m.qi >= 5 ? 16000 : Math.max(1, m.qi) * 1500, 16, "#fde047", true); if (m.qi >= 5) m.cd3 = Number((9 * cdr).toFixed(1)); m.qi = 0; }
   } else if (m.id === 7) {
-    if (m.sweepReady) { m.sweepReady = false; const sw = deal3DAreaDamage(6500, 13, 0xf43f5e, false); if (sw) healMember(m, sw); }
-    if (slot === 0) { const isE = (m.enchStacks > 0 || m.enchT > 0); const dl = deal3DAreaDamage(isE ? 1800 : 800, 9, 0xf43f5e, false); if (dl) healMember(m, Math.round(dl * (isE ? 1.0 : 0.5))); if (m.enchStacks > 0) m.enchStacks--; }
-    if (slot === 1) { deal3DAreaDamage(2400, 10, 0xf43f5e, false); m.enchStacks = 3; }
+    if (m.sweepReady) { m.sweepReady = false; const sw = dealArea(6500, 14, "#f43f5e", false); if (sw) healMember(m, sw); }
+    if (slot === 0) { const isE = (m.enchStacks > 0 || m.enchT > 0); const dl = dealArea(isE ? 1800 : 800, 10, "#f43f5e", false); if (dl) healMember(m, Math.round(dl * (isE ? 1.0 : 0.5))); if (m.enchStacks > 0) m.enchStacks--; }
+    if (slot === 1) { dealArea(2400, 11, "#f43f5e", false); m.enchStacks = 3; }
     if (slot === 2) { m.shield += 3000; healMember(m, 1000); }
-    if (slot === 3) { m.invulnT = 2.5; m.enchT = 8.0; m.sweepReady = true; deal3DAreaDamage(3500, 14, 0xe11d48, true); }
+    if (slot === 3) { m.invulnT = 2.5; m.enchT = 8.0; m.sweepReady = true; dealArea(3500, 15, "#e11d48", true); }
   }
 }
-let joyX = 0, joyZ = 0, joyActive = false, joyId = null;
-const joyZone = document.getElementById("joyZone");
-const joyKnob = document.getElementById("joyKnob");
 
+let joyX = 0, joyZ = 0, joyActive = false, joyId = null;
+const joyZone = document.getElementById("joyZone"), joyKnob = document.getElementById("joyKnob");
 function updateJoy(cx, cy) {
   const r = joyZone.getBoundingClientRect();
   const dx = Math.max(-42, Math.min(42, cx - (r.left + r.width / 2)));
   const dy = Math.max(-42, Math.min(42, cy - (r.top + r.height / 2)));
-  joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+  joyKnob.style.transform = "translate(" + dx + "px," + dy + "px)";
   joyX = Math.abs(dx) > 6 ? dx / 42 : 0;
   joyZ = Math.abs(dy) > 6 ? dy / 42 : 0;
 }
-
 joyZone.addEventListener("touchstart", e => { e.preventDefault(); const t = e.changedTouches[0]; joyActive = true; joyId = t.identifier; updateJoy(t.clientX, t.clientY); }, { passive: false });
 window.addEventListener("touchmove", e => { if (!joyActive) return; for (let t of e.changedTouches) if (t.identifier === joyId) updateJoy(t.clientX, t.clientY); }, { passive: false });
 window.addEventListener("touchend", e => { for (let t of e.changedTouches) if (t.identifier === joyId) { joyActive = false; joyId = null; joyX = 0; joyZ = 0; joyKnob.style.transform = "translate(0,0)"; } });
 
 const keys = {};
-window.addEventListener("keydown", e => {
-  const k = e.key.toLowerCase();
-  keys[k] = true;
-  if (k === " ") doJump();
-  if (k === "1" || k === "2" || k === "3" || k === "4") swapHero(Number(k) - 1);
-});
+window.addEventListener("keydown", e => { const k = e.key.toLowerCase(); keys[k] = true; if (k === " ") doJump(); if ("1234".includes(k)) swapHero(Number(k) - 1); });
 window.addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
 
-function toggleSprint() {
-  if (stamina > 15) sprinting = !sprinting;
-  document.getElementById("btnSprint").style.borderColor = sprinting ? "#4ade80" : "#fde047";
-}
-
+function toggleSprint() { if (stamina > 15) sprinting = !sprinting; document.getElementById("btnSprint").style.borderColor = sprinting ? "#4ade80" : "#fde047"; }
 function doJump() {
   if (!playing || shopOpen) return;
-  if (grounded || swimming || climbing) {
-    vy = 13.5;
-    grounded = false;
-    climbing = false;
-    gliding = false;
-  } else if (!gliding && py > getGroundY(px, pz) + 2.2 && stamina > 5) {
-    // 空中二段按跳躍展開金色滑翔翼
-    gliding = true;
-    vy = -2.2;
-  } else if (gliding) {
-    gliding = false;
-  }
+  if (grounded || swimming || climbing) { vy = 14; grounded = false; climbing = false; gliding = false; }
+  else if (!gliding && py > getGroundY(px, pz) + 2.0 && stamina > 5) { gliding = true; vy = -2.0; }
+  else if (gliding) gliding = false;
 }
-
-function spawnEnemyNearPlayer() {
-  if (mobs.length >= 10) return;
-  const ang = Math.random() * Math.PI * 2;
-  const dist = 24 + Math.random() * 26;
-  const ex = Math.max(-260, Math.min(260, px + Math.cos(ang) * dist));
-  const ez = Math.max(-260, Math.min(260, pz + Math.sin(ang) * dist));
-  const ey = getGroundY(ex, ez);
-  if (ey < -0.5) return;
-
-  const mesh = new THREE.Mesh(
-    new THREE.ConeGeometry(1.1, 2.4, 6),
-    new THREE.MeshLambertMaterial({ color: worldTier > 1 ? 0xdc2626 : 0xf97316 })
-  );
-  mesh.position.set(ex, ey + 1.2, ez);
-  scene.add(mesh);
-  const scaleHp = Math.pow(1.5, worldTier - 1);
-  const scaleAtk = Math.pow(1.3, worldTier - 1);
-  mobs.push({ x: ex, y: ey, z: ez, hp: Math.round(3500 * scaleHp), maxHp: Math.round(3500 * scaleHp), atk: Math.round(350 * scaleAtk), cd: 1.5, mesh: mesh });
-}
-
-function spawnBoss() {
-  if (bossObj) return;
-  const idx = (worldTier - 1) % BOSS_LIST.length;
-  const bd = BOSS_LIST[idx];
-  const scale = 1 + (worldTier - 1) * 0.45;
-  const bx = px + 26, bz = pz - 26, by = getGroundY(bx, bz);
-  const mesh = new THREE.Mesh(
-    new THREE.DodecahedronGeometry(3.8, 0),
-    new THREE.MeshLambertMaterial({ color: bd.color })
-  );
-  mesh.position.set(bx, by + 3.8, bz);
-  scene.add(mesh);
-  bossObj = {
-    name: bd.name + " Lv." + worldTier,
-    x: bx, y: by, z: bz,
-    hp: Math.round(bd.hp * scale), maxHp: Math.round(bd.hp * scale),
-    atk: Math.round(bd.atk * scale), cd: 1.8, stunT: 0, mesh: mesh
-  };
-  document.getElementById("bossHud").classList.remove("hidden");
-  document.getElementById("bossName").textContent = "⚠️ " + bossObj.name;
-}
-function damageActiveHero(rawDmg) {
+function damageActive(rawDmg) {
   const m = partyState[activeIdx];
   if (!m || m.hp <= 0 || m.invulnT > 0) return;
   if (m.stealthT > 0 && Math.random() < 0.7) return;
-  const drItem = Math.pow(0.8, m.items.filter(x => x === 2).length);
-  const drSkill = Math.max(0, 1 - (m.drT > 0 ? m.drVal : 0) - (m.id === 5 ? m.stacks * 0.15 : 0));
-  let dmg = Math.round(rawDmg * drItem * drSkill);
+  const dr = Math.pow(0.8, m.items.filter(x => x === 2).length) * Math.max(0, 1 - (m.drT > 0 ? m.drVal : 0) - (m.id === 5 ? m.stacks * 0.15 : 0));
+  let dmg = Math.round(rawDmg * dr);
   if (m.shield > 0) { const abs = Math.min(m.shield, dmg); m.shield -= abs; dmg -= abs; }
   m.hp = Math.max(0, m.hp - dmg);
   renderPartyRight();
-
   if (m.hp <= 0) {
-    const nextAlive = partyState.findIndex(x => x.hp > 0);
-    if (nextAlive !== -1) {
-      swapHero(nextAlive);
-    } else {
+    const next = partyState.findIndex(x => x.hp > 0);
+    if (next !== -1) swapHero(next);
+    else {
       playing = false;
       const earned = Math.floor(runTime) + (worldTier - 1) * 120 + boxesOpened * 10;
-      save.shards += earned;
-      saveGame();
-      document.getElementById("endSummary").textContent = `Survived ${Math.floor(runTime)}s • World Tier ${worldTier} • Boxes ${boxesOpened} ➔ Earned +${earned} 💎 Shards!`;
+      save.shards += earned; saveGame();
+      document.getElementById("endSummary").textContent = "Survived " + Math.floor(runTime) + "s • Tier " + worldTier + " • Boxes " + boxesOpened + " ➔ +" + earned + " 💎 Shards!";
       document.getElementById("endModal").classList.remove("hidden");
     }
   }
 }
 
-let lastTs = 0, mobSpawnT = 0;
-function animate(ts) {
+function project3D(wx, wy, wz) {
+  const dz = (pz - wz) + 24;
+  if (dz <= 1 || dz > 190) return null;
+  const scale = (H * 0.85) / dz;
+  return { sx: W * 0.5 + (wx - px) * scale, sy: H * 0.64 - (wy - py) * scale + (dz - 24) * (H * 0.007), scale: scale, dz: dz };
+}
+
+function render3DScene() {
+  const sky = ctx.createLinearGradient(0, 0, 0, H * 0.46);
+  sky.addColorStop(0, "#0284c7"); sky.addColorStop(0.65, "#7dd3fc"); sky.addColorStop(1, "#fef9c3");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H * 0.46);
+
+  ctx.fillStyle = "#0f766e";
+  ctx.beginPath(); ctx.moveTo(0, H * 0.46); ctx.lineTo(W * 0.22, H * 0.22); ctx.lineTo(W * 0.48, H * 0.46); ctx.fill();
+  ctx.fillStyle = "#115e59";
+  ctx.beginPath(); ctx.moveTo(W * 0.35, H * 0.46); ctx.lineTo(W * 0.68, H * 0.26); ctx.lineTo(W, H * 0.46); ctx.fill();
+
+  const grass = ctx.createLinearGradient(0, H * 0.44, 0, H);
+  grass.addColorStop(0, "#15803d"); grass.addColorStop(0.5, "#16a34a"); grass.addColorStop(1, "#064e3b");
+  ctx.fillStyle = grass; ctx.fillRect(0, H * 0.44, W, H * 0.56);
+
+  const lakeP = project3D(65, -0.4, 55);
+  if (lakeP) {
+    ctx.fillStyle = "rgba(2, 132, 199, 0.78)";
+    ctx.beginPath(); ctx.ellipse(lakeP.sx, lakeP.sy, 42 * lakeP.scale, 18 * lakeP.scale, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  const drawables = [];
+  trees.forEach(t => { const p = project3D(t.x, t.y, t.z); if (p) drawables.push({ kind: "tree", p: p, big: t.big }); });
+  chests.forEach(c => { if (!c.opened) { const p = project3D(c.x, c.y, c.z); if (p) drawables.push({ kind: "chest", p: p, isSuper: c.isSuper }); } });
+  mobs.forEach(m => { const p = project3D(m.x, m.y, m.z); if (p) drawables.push({ kind: "mob", p: p }); });
+  if (bossObj) { const p = project3D(bossObj.x, bossObj.y, bossObj.z); if (p) drawables.push({ kind: "boss", p: p, col: BOSS_LIST[(worldTier - 1) % 3].color }); }
+  const hp = project3D(px, py, pz);
+  if (hp) drawables.push({ kind: "hero", p: hp });
+
+  drawables.sort((a, b) => b.p.dz - a.p.dz);
+
+  for (let d of drawables) {
+    const { sx, sy, scale } = d.p;
+    if (d.kind === "tree") {
+      const sz = d.big ? 2.2 : 1.0;
+      ctx.fillStyle = "#78350f"; ctx.fillRect(sx - 4 * scale * sz, sy - 24 * scale * sz, 8 * scale * sz, 24 * scale * sz);
+      ctx.fillStyle = d.big ? "#facc15" : "#166534";
+      ctx.beginPath(); ctx.moveTo(sx, sy - 64 * scale * sz); ctx.lineTo(sx - 22 * scale * sz, sy - 20 * scale * sz); ctx.lineTo(sx + 22 * scale * sz, sy - 20 * scale * sz); ctx.fill();
+    } else if (d.kind === "chest") {
+      const w = (d.isSuper ? 22 : 14) * scale;
+      ctx.fillStyle = d.isSuper ? "#9333ea" : "#d97706";
+      ctx.fillRect(sx - w * 0.5, sy - w * 0.7, w, w * 0.7);
+      ctx.strokeStyle = "#fde047"; ctx.lineWidth = 2; ctx.strokeRect(sx - w * 0.5, sy - w * 0.7, w, w * 0.7);
+    } else if (d.kind === "mob") {
+      const r = 12 * scale;
+      ctx.fillStyle = worldTier > 1 ? "#dc2626" : "#ea580c";
+      ctx.beginPath(); ctx.arc(sx, sy - r, r, 0, Math.PI * 2); ctx.fill();
+    } else if (d.kind === "boss") {
+      const r = 34 * scale;
+      ctx.fillStyle = d.col;
+      ctx.beginPath(); ctx.arc(sx, sy - r, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#fde047"; ctx.lineWidth = 3; ctx.stroke();
+    } else if (d.kind === "hero") {
+      const hd = HERO_DATA[partyState[activeIdx].id];
+      if (gliding) {
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath(); ctx.ellipse(sx, sy - 38 * scale, 26 * scale, 7 * scale, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = hd.cape; ctx.fillRect(sx - 9 * scale, sy - 26 * scale, 18 * scale, 20 * scale);
+      ctx.fillStyle = hd.color; ctx.fillRect(sx - 7 * scale, sy - 28 * scale, 14 * scale, 22 * scale);
+      ctx.fillStyle = "#fde68a"; ctx.beginPath(); ctx.arc(sx, sy - 34 * scale, 6.5 * scale, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  fxList.forEach(fx => {
+    const p = project3D(fx.x, fx.y, fx.z);
+    if (p) {
+      ctx.save(); ctx.globalAlpha = fx.life * 1.6; ctx.strokeStyle = fx.color; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(p.sx, p.sy, fx.r * p.scale * 2.2, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
+  });
+
+  floats.forEach(f => {
+    const p = project3D(f.x, f.y, f.z);
+    if (p) {
+      ctx.save(); ctx.font = "900 18px sans-serif"; ctx.textAlign = "center";
+      ctx.strokeStyle = "#000"; ctx.lineWidth = 3; ctx.strokeText(f.text, p.sx, p.sy);
+      ctx.fillStyle = f.color; ctx.fillText(f.text, p.sx, p.sy); ctx.restore();
+    }
+  });
+}
+
+let lastTs = 0, mobT = 0;
+function loop(ts) {
   const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
   lastTs = ts;
 
   if (playing && !shopOpen) {
-    runTime += dt;
-    runGold += 15 * dt;
-    if (runTime >= nextBossTime) { nextBossTime += 120; spawnBoss(); }
+    runTime += dt; runGold += 15 * dt;
+    if (runTime >= nextBossTime) {
+      nextBossTime += 120;
+      const bd = BOSS_LIST[(worldTier - 1) % 3], sc = 1 + (worldTier - 1) * 0.45;
+      bossObj = { name: bd.name + " Lv." + worldTier, x: px + 24, y: getGroundY(px + 24, pz - 24), z: pz - 24, hp: Math.round(bd.hp * sc), maxHp: Math.round(bd.hp * sc), atk: Math.round(bd.atk * sc), cd: 1.8, stunT: 0 };
+      document.getElementById("bossHud").classList.remove("hidden");
+      document.getElementById("bossName").textContent = "⚠️ " + bossObj.name;
+    }
 
-    mobSpawnT -= dt;
-    if (mobSpawnT <= 0) { mobSpawnT = 3.2; spawnEnemyNearPlayer(); }
+    mobT -= dt;
+    if (mobT <= 0 && mobs.length < 9) {
+      mobT = 3.0;
+      const ang = Math.random() * Math.PI * 2, ex = px + Math.cos(ang) * 32, ez = pz + Math.sin(ang) * 32, ey = getGroundY(ex, ez);
+      if (ey >= -0.4) mobs.push({ x: ex, y: ey, z: ez, hp: Math.round(3500 * Math.pow(1.5, worldTier - 1)), atk: Math.round(350 * Math.pow(1.3, worldTier - 1)), cd: 1.5 });
+    }
 
-    // 1. 360度移動、衝刺、爬山、游泳與滑翔物理
     let mx = joyX, mz = joyZ;
     if (keys["a"] || keys["arrowleft"]) mx = -1;
     if (keys["d"] || keys["arrowright"]) mx = 1;
@@ -818,162 +610,89 @@ function animate(ts) {
     if (keys["s"] || keys["arrowdown"]) mz = 1;
 
     const m = partyState[activeIdx];
-    const baseSpd = HERO_DATA[m.id].spd;
-    const isMoving = Math.hypot(mx, mz) > 0.1;
-
-    if (dashTime > 0) {
-      dashTime -= dt;
-      px += dashVx * dt; pz += dashVz * dt;
-    } else if (isMoving) {
+    const moving = Math.hypot(mx, mz) > 0.1;
+    if (dashTime > 0) { dashTime -= dt; px += dashVx * dt; pz += dashVz * dt; }
+    else if (moving) {
       facingYaw = Math.atan2(mx, mz);
-      const spdMult = gliding ? 1.35 : (sprinting && stamina > 5 ? 1.65 : (swimming ? 0.75 : 1.0));
-      const nx = Math.max(-270, Math.min(270, px + mx * baseSpd * spdMult * dt));
-      const nz = Math.max(-270, Math.min(270, pz + mz * baseSpd * spdMult * dt));
-      const nextG = getGroundY(nx, nz);
-      const slope = nextG - py;
-
-      if (slope > 0.45 && stamina > 3) {
-        // 自動攀爬陡峭山壁
-        climbing = true; gliding = false;
-        px = nx; pz = nz; py = nextG;
-        stamina = Math.max(0, stamina - 18 * dt);
-      } else {
-        climbing = false;
-        px = nx; pz = nz;
-      }
-      if (sprinting && !gliding) stamina = Math.max(0, stamina - 22 * dt);
+      const mult = gliding ? 1.35 : (sprinting && stamina > 5 ? 1.65 : (swimming ? 0.75 : 1.0));
+      const nx = Math.max(-260, Math.min(260, px + mx * HERO_DATA[m.id].spd * mult * dt));
+      const nz = Math.max(-260, Math.min(260, pz + mz * HERO_DATA[m.id].spd * mult * dt));
+      const ng = getGroundY(nx, nz);
+      if (ng - py > 0.45 && stamina > 3) { climbing = true; gliding = false; px = nx; pz = nz; py = ng; stamina = Math.max(0, stamina - 18 * dt); }
+      else { climbing = false; px = nx; pz = nz; }
+      if (sprinting && !gliding) stamina = Math.max(0, stamina - 20 * dt);
       if (stamina <= 2) sprinting = false;
     }
 
-    const groundH = getGroundY(px, pz);
-    swimming = (groundH < -0.5 && py <= -0.2);
-
-    if (swimming) {
-      py = -0.5 + Math.sin(ts * 0.006) * 0.12;
-      grounded = true; gliding = false;
-      if (isMoving) stamina = Math.max(0, stamina - 10 * dt);
-    } else if (!climbing) {
-      if (gliding) {
-        vy = -2.2;
-        stamina = Math.max(0, stamina - 12 * dt);
-        if (stamina <= 1) gliding = false;
-      } else {
-        vy -= 32 * dt;
-      }
+    const gh = getGroundY(px, pz);
+    swimming = (gh < -0.5 && py <= -0.2);
+    if (swimming) { py = -0.5; grounded = true; gliding = false; if (moving) stamina = Math.max(0, stamina - 10 * dt); }
+    else if (!climbing) {
+      if (gliding) { vy = -2.2; stamina = Math.max(0, stamina - 12 * dt); if (stamina <= 1) gliding = false; }
+      else vy -= 32 * dt;
       py += vy * dt;
-      if (py <= groundH) { py = groundH; vy = 0; grounded = true; gliding = false; }
+      if (py <= gh) { py = gh; vy = 0; grounded = true; gliding = false; }
     }
+    if (!sprinting && !climbing && !gliding && (!swimming || !moving)) stamina = Math.min(100, stamina + 24 * dt);
 
-    if (!sprinting && !climbing && !gliding && (!swimming || !isMoving)) {
-      stamina = Math.min(100, stamina + 24 * dt);
-    }
-
-    // 2. 更新 3D 英雄模型、滑翔翼與第三人稱追尾攝影機
-    heroMesh.position.set(px, py, pz);
-    heroMesh.rotation.y = facingYaw;
-    gliderMesh.visible = gliding;
-    capeMesh.rotation.x = isMoving ? 0.45 + Math.sin(ts * 0.015) * 0.15 : 0.15;
-
-    camera.position.lerp(new THREE.Vector3(px, py + 18, pz + 24), 0.14);
-    camera.lookAt(px, py + 2, pz);
-
-    // 3. 寶箱自動靠近開啟（普通金幣寶箱 + 山巔傳說超級寶箱）
     chests.forEach(c => {
-      if (!c.opened) {
-        c.mesh.rotation.y += 1.5 * dt;
-        if (Math.hypot(c.x - px, c.z - pz) < 3.5 && Math.abs(c.y - py) < 4) {
-          c.opened = true;
-          c.mesh.visible = false;
-          boxesOpened++;
-          if (c.isSuper) {
-            const randItem = 1 + Math.floor(Math.random() * 5);
-            partyState[activeIdx].items.push(randItem);
-            spawn3DFx(px, py + 2, pz, 0xfde047, 3.5);
-          } else {
-            runGold += 350;
-            spawn3DFx(px, py + 1.5, pz, 0xf59e0b, 2.0);
-          }
+      if (!c.opened && Math.hypot(c.x - px, c.z - pz) < 4.5 && Math.abs(c.y - py) < 5) {
+        c.opened = true; boxesOpened++;
+        if (c.isSuper) {
+          const rItem = 1 + Math.floor(Math.random() * 5);
+          m.items.push(rItem);
+          floats.push({ x: px, y: py + 4, z: pz, text: "SUPER BOX: " + ITEMS[rItem].name + "!", color: "#e879f9", life: 1.5 });
+        } else {
+          runGold += 350;
+          floats.push({ x: px, y: py + 3.5, z: pz, text: "+350 GOLD!", color: "#fde047", life: 1.1 });
         }
       }
     });
 
-    // 4. 巡邏小怪與巨型首領 AI 追擊
     mobs.forEach(mb => {
       const dx = px - mb.x, dz = pz - mb.z, dist = Math.hypot(dx, dz);
-      if (dist > 2.5) {
-        mb.x += (dx / dist) * 7.5 * dt;
-        mb.z += (dz / dist) * 7.5 * dt;
-        mb.y = getGroundY(mb.x, mb.z);
-        mb.mesh.position.set(mb.x, mb.y + 1.2, mb.z);
-      } else {
-        mb.cd -= dt;
-        if (mb.cd <= 0) { mb.cd = 1.6; damageActiveHero(mb.atk); }
-      }
+      if (dist > 3) { mb.x += (dx / dist) * 8 * dt; mb.z += (dz / dist) * 8 * dt; mb.y = getGroundY(mb.x, mb.z); }
+      else { mb.cd -= dt; if (mb.cd <= 0) { mb.cd = 1.6; damageActive(mb.atk); } }
     });
 
     if (bossObj) {
       if (bossObj.stunT > 0) bossObj.stunT -= dt;
       else {
         const dx = px - bossObj.x, dz = pz - bossObj.z, dist = Math.hypot(dx, dz);
-        if (dist > 4.5) {
-          bossObj.x += (dx / dist) * 9.5 * dt;
-          bossObj.z += (dz / dist) * 9.5 * dt;
-          bossObj.y = getGroundY(bossObj.x, bossObj.z);
-          bossObj.mesh.position.set(bossObj.x, bossObj.y + 3.8, bossObj.z);
-        } else {
-          bossObj.cd -= dt;
-          if (bossObj.cd <= 0) {
-            bossObj.cd = 1.8;
-            spawn3DFx(bossObj.x, bossObj.y + 2, bossObj.z, 0xef4444, 4.5);
-            damageActiveHero(bossObj.atk);
-          }
-        }
+        if (dist > 5) { bossObj.x += (dx / dist) * 10 * dt; bossObj.z += (dz / dist) * 10 * dt; bossObj.y = getGroundY(bossObj.x, bossObj.z); }
+        else { bossObj.cd -= dt; if (bossObj.cd <= 0) { bossObj.cd = 1.8; damageActive(bossObj.atk); } }
       }
       document.getElementById("bossHpTxt").textContent = Math.max(0, Math.round(bossObj.hp));
       document.getElementById("bossHpFill").style.width = Math.max(0, (bossObj.hp / bossObj.maxHp) * 100) + "%";
     }
 
-    // 5. 全隊冷卻與狀態計時更新
     partyState.forEach(pm => {
       if (pm.cd1 > 0) pm.cd1 = Math.max(0, pm.cd1 - dt);
       if (pm.cd2 > 0) pm.cd2 = Math.max(0, pm.cd2 - dt);
       if (pm.cd3 > 0) pm.cd3 = Math.max(0, pm.cd3 - dt);
-      if (pm.cdHeal > 0) pm.cdHeal = Math.max(0, pm.cdHeal - dt);
-      if (pm.invulnT > 0) pm.invulnT = Math.max(0, pm.invulnT - dt);
-      if (pm.stealthT > 0) pm.stealthT = Math.max(0, pm.stealthT - dt);
-      if (pm.drT > 0) pm.drT = Math.max(0, pm.drT - dt);
-      if (pm.enchT > 0) pm.enchT = Math.max(0, pm.enchT - dt);
-      if (pm.rageT > 0) { pm.rageT = Math.max(0, pm.rageT - dt); healMember(pm, 750 * dt); }
-    });
-
-    for (let i = fxMeshes.length - 1; i >= 0; i--) {
-      fxMeshes[i].life -= dt;
-      fxMeshes[i].mesh.scale.addScalar(4 * dt);
-      if (fxMeshes[i].life <= 0) { scene.remove(fxMeshes[i].mesh); fxMeshes.splice(i, 1); }
-    }
-
-    // 6. 更新 HUD 顯示
-    document.getElementById("activeHp").textContent = `${Math.round(m.hp)}/${m.maxHp}`;
-    document.getElementById("hpFill").style.width = Math.max(0, (m.hp / m.maxHp) * 100) + "%";
-    document.getElementById("stamFill").style.width = stamina + "%";
-    document.getElementById("goldTxt").textContent = Math.floor(runGold);
-    document.getElementById("timeTxt").textContent = Math.floor(runTime) + "s";
-    document.getElementById("tierTxt").textContent = worldTier;
-    document.getElementById("boxTxt").textContent = boxesOpened;
-
-    const biome = swimming ? "🌊 Starfall Lake (Swimming)" : (py > 18 ? "⛰️ Stormbearer Peak (Climbing)" : (gliding ? "🦅 Gliding Over Forest" : "🌲 Emerald Whisper Forest"));
-    document.getElementById("biomeTxt").textContent = biome;
-
-    document.getElementById("cd1").textContent = m.cd1 > 0 ? m.cd1.toFixed(1) + "s" : "";
-    document.getElementById("cd2").textContent = m.cd2 > 0 ? m.cd2.toFixed(1) + "s" : "";
-    document.getElementById("cd3").textContent = m.cd3 > 0 ? m.cd3.toFixed(1) + "s" : "";
-    document.getElementById("cdHeal").textContent = m.cdHeal > 0 ? Math.ceil(m.cdHeal) + "s" : "";
-  }
-
-  if (renderer && scene && camera) renderer.render(scene, camera);
-  requestAnimationFrame(animate);
+if (pm.cdHeal > 0) pm.cdHeal = Math.max(0, pm.cdHeal - dt);
+if (pm.invulnT > 0) pm.invulnT = Math.max(0, pm.invulnT - dt);
+if (pm.stealthT > 0) pm.stealthT = Math.max(0, pm.stealthT - dt);
+if (pm.drT > 0) pm.drT = Math.max(0, pm.drT - dt);
+if (pm.enchT > 0) pm.enchT = Math.max(0, pm.enchT - dt);
+if (pm.rageT > 0) { pm.rageT = Math.max(0, pm.rageT - dt); healMember(pm, 750 * dt); }
+});
+for (let i = fxList.length - 1; i >= 0; i--) { fxList[i].life -= dt; if (fxList[i].life <= 0) fxList.splice(i, 1); }
+for (let i = floats.length - 1; i >= 0; i--) { floats[i].y += 2.5 * dt; floats[i].life -= dt; if (floats[i].life <= 0) floats.splice(i, 1); }
+render3DScene();
+document.getElementById("activeHp").textContent = Math.round(m.hp) + "/" + m.maxHp;
+document.getElementById("hpFill").style.width = Math.max(0, (m.hp / m.maxHp) * 100) + "%";
+document.getElementById("stamFill").style.width = stamina + "%";
+document.getElementById("goldTxt").textContent = Math.floor(runGold);
+document.getElementById("timeTxt").textContent = Math.floor(runTime) + "s";
+document.getElementById("tierTxt").textContent = worldTier;
+document.getElementById("boxTxt").textContent = boxesOpened;
+document.getElementById("biomeTxt").textContent = swimming ? "🌊 Starfall Lake (Swim)" : (py > 16 ? "⛰️ Stormbearer Peak (Climb)" : (gliding ? "🦅 Gliding" : "🌲 Emerald Whisper Forest"));
+document.getElementById("cd1").textContent = m.cd1 > 0 ? m.cd1.toFixed(1) + "s" : "";
+document.getElementById("cd2").textContent = m.cd2 > 0 ? m.cd2.toFixed(1) + "s" : "";
+document.getElementById("cd3").textContent = m.cd3 > 0 ? m.cd3.toFixed(1) + "s" : "";
+document.getElementById("cdHeal").textContent = m.cdHeal > 0 ? Math.ceil(m.cdHeal) + "s" : "";
 }
-requestAnimationFrame(animate);
-</script>
-</body>
-</html>
+requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
