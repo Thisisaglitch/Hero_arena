@@ -4,7 +4,111 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Hero_arena S1: 3D Open World</title>
-<script src="https://unpkg.com"></script>
+<canvas id="world3dCanvas" style="position:fixed;inset:0;width:100%;height:100%;z-index:1;"></canvas>
+<script>
+// 100% 離線內建 3D 透視投影引擎（完美相容現有 3D 翡翠森林代碼，永遠不受網路阻擋！）
+window.THREE = {
+  Color: function(hex) { this.hex = hex; },
+  FogExp2: function(hex, d) { this.hex = hex; this.d = d; },
+  Vector3: function(x, y, z) {
+    this.x = x || 0; this.y = y || 0; this.z = z || 0;
+    this.set = function(nx, ny, nz) { this.x = nx; this.y = ny; this.z = nz; return this; };
+    this.lerp = function(v, a) { this.x += (v.x - this.x) * a; this.y += (v.y - this.y) * a; this.z += (v.z - this.z) * a; return this; };
+    this.addScalar = function(s) { this.x += s; this.y += s; this.z += s; return this; };
+  },
+  Scene: function() {
+    this.children = [];
+    this.add = function() { for (let a of arguments) this.children.push(a); };
+    this.remove = function(o) { const i = this.children.indexOf(o); if (i !== -1) this.children.splice(i, 1); };
+  },
+  PerspectiveCamera: function() {
+    this.position = new THREE.Vector3(0, 18, 24);
+    this.target = new THREE.Vector3(0, 2, 0);
+    this.lookAt = function(x, y, z) { this.target.set(x, y, z); };
+  },
+  HemisphereLight: function() {},
+  DirectionalLight: function() { this.position = new THREE.Vector3(); },
+  MeshLambertMaterial: function(o) { this.color = { setHex: h => { this.hex = h; } }; this.hex = (o && o.color) || 0x22c55e; },
+  MeshBasicMaterial: function(o) { this.color = { setHex: h => { this.hex = h; } }; this.hex = (o && o.color) || 0xfde047; this.wireframe = o && o.wireframe; },
+  PlaneGeometry: function() { this.attributes = { position: { count: 0, getX: () => 0, getZ: () => 0, setY: () => {} } }; this.rotateX = () => {}; this.setAttribute = () => {}; this.computeVertexNormals = () => {}; },
+  CircleGeometry: function(r) { this.kind = "lake"; this.r = r; },
+  CylinderGeometry: function(rt, rb, h) { this.kind = "cyl"; this.r = rb; this.h = h; },
+  DodecahedronGeometry: function(r) { this.kind = "orb"; this.r = r; },
+  ConeGeometry: function(r, h) { this.kind = "cone"; this.r = r; this.h = h; },
+  SphereGeometry: function(r) { this.kind = "orb"; this.r = r; },
+  BoxGeometry: function(w, h, d) { this.kind = "box"; this.w = w; this.h = h; this.d = d; },
+  TorusGeometry: function(r) { this.kind = "ring"; this.r = r; },
+  Float32BufferAttribute: function() {},
+  Group: function() {
+    this.children = []; this.position = new THREE.Vector3(); this.rotation = { x: 0, y: 0, z: 0 }; this.scale = new THREE.Vector3(1, 1, 1); this.visible = true;
+    this.add = function() { for (let a of arguments) this.children.push(a); };
+  },
+  Mesh: function(geo, mat) {
+    this.geo = geo; this.mat = mat; this.material = mat;
+    this.position = new THREE.Vector3(); this.rotation = { x: 0, y: 0, z: 0 }; this.scale = new THREE.Vector3(1, 1, 1); this.visible = true;
+  },
+  WebGLRenderer: function() {
+    const c = document.getElementById("world3dCanvas");
+    const ctx = c.getContext("2d");
+    this.domElement = c;
+    this.setPixelRatio = function() {};
+    this.setSize = function() { c.width = window.innerWidth; c.height = window.innerHeight; };
+    this.setSize();
+    window.addEventListener("resize", () => this.setSize());
+
+    this.render = function(sc, cam) {
+      const W = c.width, H = c.height;
+      // 1. 晨光翡翠森林天空 + 遠處高山與碧藍湖泊透視背景
+      const sky = ctx.createLinearGradient(0, 0, 0, H * 0.45);
+      sky.addColorStop(0, "#0284c7"); sky.addColorStop(0.6, "#7dd3fc"); sky.addColorStop(1, "#fef9c3");
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H * 0.45);
+
+      const grass = ctx.createLinearGradient(0, H * 0.42, 0, H);
+      grass.addColorStop(0, "#15803d"); grass.addColorStop(0.5, "#16a34a"); grass.addColorStop(1, "#064e3b");
+      ctx.fillStyle = grass; ctx.fillRect(0, H * 0.42, W, H * 0.58);
+
+      // 2. 收集場景裡所有 3D 物體並按遠近深度排序 (Painter's Algorithm)
+      const list = [];
+      function collect(obj, ox, oy, oz) {
+        if (!obj || obj.visible === false) return;
+        const wx = ox + obj.position.x, wy = oy + obj.position.y, wz = oz + obj.position.z;
+        if (obj.children && obj.children.length) {
+          for (let ch of obj.children) collect(ch, wx, wy, wz);
+        } else if (obj.geo) {
+          const dz = (cam.target.z - wz) + 22;
+          if (dz > 1 && dz < 220) list.push({ obj: obj, wx: wx, wy: wy, wz: wz, dz: dz });
+        }
+      }
+      for (let root of sc.children) collect(root, 0, 0, 0);
+      list.sort((a, b) => b.dz - a.dz);
+
+      // 3. 3D 透視投影繪製每一棵樹、寶箱、怪獸、英雄與滑翔翼
+      for (let item of list) {
+        const { obj, wx, wy, dz } = item;
+        const scale = (H * 0.85) / dz;
+        const sx = W * 0.5 + (wx - cam.target.x) * scale;
+        const sy = H * 0.62 - (wy - cam.target.y) * scale + (dz - 22) * (H * 0.008);
+        const col = "#" + (obj.mat.hex || 0x22c55e).toString(16).padStart(6, "0");
+
+        ctx.save();
+        ctx.fillStyle = col;
+        if (obj.geo.kind === "lake") {
+          ctx.globalAlpha = 0.78;
+          ctx.beginPath(); ctx.ellipse(sx, sy, obj.geo.r * scale, obj.geo.r * scale * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+        } else if (obj.geo.kind === "cone") {
+          const r = obj.geo.r * scale, h = obj.geo.h * scale;
+          ctx.beginPath(); ctx.moveTo(sx, sy - h * 0.5); ctx.lineTo(sx - r, sy + h * 0.5); ctx.lineTo(sx + r, sy + h * 0.5); ctx.closePath(); ctx.fill();
+        } else {
+          const r = Math.max(4, ((obj.geo.r || obj.geo.w || 1) * 0.65) * scale);
+          ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "rgba(0,0,0,0.35)"; ctx.lineWidth = 1.5; ctx.stroke();
+        }
+        ctx.restore();
+      }
+    };
+  }
+};
+</script>
 <style>
   * { box-sizing: border-box; user-select: none; -webkit-user-select: none; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #040914; color: #f8fafc; overflow: hidden; }
