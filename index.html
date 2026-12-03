@@ -47,7 +47,7 @@ window.THREE = {
     this.geo = geo; this.mat = mat; this.material = mat;
     this.position = new THREE.Vector3(); this.rotation = { x: 0, y: 0, z: 0 }; this.scale = new THREE.Vector3(1, 1, 1); this.visible = true;
   },
-  WebGLRenderer: function() {
+       WebGLRenderer: function() {
     const c = document.getElementById("world3dCanvas");
     const ctx = c.getContext("2d");
     this.domElement = c;
@@ -182,7 +182,9 @@ window.THREE = {
 </style>
 </head>
 <body>
-       <script>window.onerror = function(msg, url, line) { alert("Line " + line + ": " + msg); };</script>
+  <canvas id="world3dCanvas" style="position:fixed;inset:0;width:100%;height:100%;z-index:1;"></canvas>
+  <div id="titleScreen">
+   
 <!-- 1. 晨光翡翠森林開場封面 -->
 <div id="titleScreen">
   <div class="title-sun"></div>
