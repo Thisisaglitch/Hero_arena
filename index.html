@@ -43,9 +43,9 @@ window.THREE = {
     this.children = []; this.position = new THREE.Vector3(); this.rotation = { x: 0, y: 0, z: 0 }; this.scale = new THREE.Vector3(1, 1, 1); this.visible = true;
     this.add = function() { for (let a of arguments) this.children.push(a); };
   },
-  Mesh: function(geo, mat) {
-    this.geo = geo; this.mat = mat; this.material = mat;
-    this.position = new THREE.Vector3(); this.rotation = { x: 0, y: 0, z: 0 }; this.scale = new THREE.Vector3(1, 1, 1); this.visible = true;
+    Mesh: function(geo, mat) {
+    this.children = []; this.geo = geo; this.mat = mat; this.material = mat;
+
   },
        WebGLRenderer: function() {
     const c = document.getElementById("world3dCanvas");
@@ -182,7 +182,7 @@ window.THREE = {
 </style>
 </head>
 <body>
-  <canvas id="world3dCanvas" style="position:fixed;inset:0;width:100%;height:100%;z-index:1;"></canvas>
+  <canvas id="world3dCanvas" class="hidden" style="position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;"></canvas>
   <div id="titleScreen">
    
 <!-- 1. 晨光翡翠森林開場封面 -->
@@ -295,6 +295,7 @@ function saveGame() { localStorage.setItem("hero_arena_3d_save", JSON.stringify(
 
 function openLobby() {
   document.getElementById("titleScreen").classList.add("hidden");
+  document.getElementById("world3dCanvas").classList.remove("hidden");
   document.getElementById("hud").classList.add("hidden");
   document.getElementById("endModal").classList.add("hidden");
   document.getElementById("lobbyScreen").classList.remove("hidden");
