@@ -176,7 +176,7 @@ const ITEMS = {
   5: { name: "Phoenix Crest", desc: "All Healing +50%" }
 };
 
-let save = { shards: 0, unlocked:, party:, levels: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1 } };
+let save = { shards: 0, unlocked: new Array(1), party: new Array(1), levels: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1 } };
 try {
   const raw = localStorage.getItem("hero_arena_3d_v3");
   if (raw) {
